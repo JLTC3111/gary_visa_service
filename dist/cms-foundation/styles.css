@@ -55,12 +55,13 @@
 
 .gary-cms[data-cms-articles] { container: visa-cms / inline-size; min-width: 0; }
 .cms-article-toolbar {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(8rem, 11rem) 44px auto;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(8rem, 11rem) 44px max-content;
   align-items: end; gap: 8px;
 }
 .cms-article-search { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: end; gap: 8px; min-width: 0; }
 .cms-article-toolbar .cms-search, .cms-article-toolbar .cms-content-status { min-width: 0; }
-.cms-article-toolbar :is(input, select, button) { min-width: 0; min-height: 44px; white-space: nowrap; }
+.cms-article-toolbar :is(input, select, button):not([data-action="new"]) { min-width: 0; min-height: 44px; white-space: nowrap; }
+.cms-article-toolbar > [data-action="new"] { min-width: max-content; min-height: 44px; white-space: nowrap; }
 .cms-article-toolbar button { margin: 0; }
 .cms-article-toolbar .cms-search .cms-toolbar-compact { display: none; }
 .cms-article-toolbar .cms-toolbar-icon-button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
@@ -91,8 +92,9 @@
   transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }
 @container visa-cms (max-width: 42rem) {
-  .cms-article-toolbar { grid-template-columns: minmax(0, 1fr) 44px auto; }
+  .cms-article-toolbar { grid-template-columns: minmax(0, 1fr) max-content; }
   .cms-article-search { grid-column: 1 / -1; }
+  .cms-article-toolbar > [data-action="new"] { grid-column: 1 / -1; justify-self: start; }
   [data-cms-articles] .cms-entry-actions { justify-content: end; }
 }
 
@@ -146,3 +148,11 @@
   .cms-more-panel, .cms-confirm-dialog[open] { animation: none; }
 }
 .cms-media-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))}
+
+/* News & Guides shows one collection label, so the shared button hover must not restyle it. */
+#news-guides-root .cms-collections button:hover {
+  background: var(--vp-surface, white);
+}
+#news-guides-root .cms-collections button[aria-pressed=true]:hover {
+  background: var(--vp-button, var(--cms-ink));
+}
