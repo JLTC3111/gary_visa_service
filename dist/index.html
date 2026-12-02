@@ -29,6 +29,8 @@
   <link rel="stylesheet" href="./ui-motion.css">
   <link rel="stylesheet" href="./action-buttons.css">
   <link rel="stylesheet" href="./account-menu.css">
+  <link rel="stylesheet" href="./hero-gallery/gallery.css">
+  <script type="module" src="./hero-gallery/gallery.js"></script>
   <script type="module" src="./public-account-menu.js"></script>
 </head>
 <body class="visa-public">
@@ -108,7 +110,20 @@
   <main id="main">
     <section id="visa-cinematic-hero" class="cinematic-hero" aria-labelledby="hero-title">
       <div class="cinematic-static" aria-hidden="true"></div><div id="visa-hyperspeed-host" class="hyperspeed-host" aria-hidden="true"></div><div class="cinematic-scrim" aria-hidden="true"></div>
-      <div class="container cinematic-content"><h1 id="hero-title" data-i18n="cinematicTitle">Your next journey starts here.</h1><p data-i18n="cinematicDescription">Less paperwork. More possibility. Discover Vietnam, embrace new opportunities, and let Gary Visa guide the details.</p><div class="cinematic-actions"><a class="cinematic-button cinematic-primary" href="#services"><span data-i18n="exploreServices">Explore services</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a><a class="cinematic-button cinematic-secondary" href="#contact" data-i18n="talkTeam">Talk to our team</a></div><div class="cinematic-utilities"><button type="button" class="playback-control" data-playback-control aria-label="Pause animation" title="Pause animation" aria-controls="visa-hyperspeed-host" hidden><svg class="icon" aria-hidden="true"><use data-playback-symbol href="#i-pause"/></svg></button><button type="button" data-open-preferences="effects" class="hero-preferences" aria-haspopup="dialog" aria-controls="visa-preferences-panel" aria-expanded="false">Visual settings</button><p data-effects-hint hidden>Press and hold the road to accelerate.</p></div><p data-effects-fallback class="effects-fallback" role="status" hidden>Static view. Animation is unavailable on this device.</p></div>
+      <div class="container cinematic-content">
+        <div class="cinematic-copy"><h1 id="hero-title" data-i18n="cinematicTitle">Your next journey starts here.</h1><p data-i18n="cinematicDescription">Less paperwork. More possibility. Discover Vietnam, embrace new opportunities, and let Gary Visa guide the details.</p><div class="cinematic-actions"><a class="cinematic-button cinematic-primary" href="#services"><span data-i18n="exploreServices">Explore services</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a><a class="cinematic-button cinematic-secondary" href="#contact" data-i18n="talkTeam">Talk to our team</a></div><div class="cinematic-utilities"><button type="button" class="playback-control" data-playback-control aria-label="Pause animation" title="Pause animation" aria-controls="visa-hyperspeed-host" hidden><svg class="icon" aria-hidden="true"><use data-playback-symbol href="#i-pause"/></svg></button><button type="button" data-open-preferences="effects" class="hero-preferences" aria-haspopup="dialog" aria-controls="visa-preferences-panel" aria-expanded="false">Visual settings</button><p data-effects-hint hidden>Press and hold the road to accelerate.</p></div><p data-effects-fallback class="effects-fallback" role="status" hidden>Static view. Animation is unavailable on this device.</p></div>
+        <section class="visa-gallery" data-hero-gallery data-no-boost aria-label="Office photo gallery">
+          <div id="visa-gallery-viewport" class="visa-gallery-viewport">
+            <div class="visa-gallery-track">
+              <div class="visa-gallery-group" data-gallery-photos></div>
+              <div class="visa-gallery-group" data-gallery-copies hidden></div>
+            </div>
+          </div>
+          <div class="visa-gallery-actions">
+            <button type="button" class="visa-gallery-pause" aria-label="Pause photo scrolling" aria-controls="visa-gallery-viewport" hidden><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg></button>
+          </div>
+        </section>
+      </div>
       <a class="cinematic-scroll" href="#visa-service-discovery" aria-label="Explore services" data-i18n-aria="exploreServices"><span aria-hidden="true">↓</span></a>
     </section>
     <section id="visa-service-discovery" class="visa-service-discovery" aria-labelledby="service-discovery-title">
@@ -188,6 +203,19 @@
   <dialog class="service-dialog" id="service-dialog" aria-labelledby="service-dialog-title"><button class="icon-button button-utility dialog-close" type="button" data-close-dialog="service-dialog" aria-label="Close dialog" data-i18n-aria="closeDialog"><svg class="icon"><use href="#i-close"/></svg></button><div class="dialog-eyebrow eyebrow" data-i18n="serviceDetailEyebrow">A CLEARER NEXT STEP</div><svg class="dialog-service-icon service-icon"><use id="dialog-service-symbol" href="#i-passport"/></svg><h2 id="service-dialog-title"></h2><p id="service-dialog-intro"></p><h3 data-i18n="included">How we can help</h3><ul id="service-dialog-includes" class="dialog-list"></ul><div class="dialog-note"><svg class="icon"><use href="#i-shield"/></svg><p data-i18n="serviceDetailNote">We’ll review your circumstances before confirming requirements, fees and timing. Final decisions are made by the relevant authorities.</p></div><button class="button dialog-cta" type="button" id="service-enquire"><span data-i18n="discussService">Let’s discuss your plans</span><svg class="icon"><use href="#i-arrow"/></svg></button></dialog>
 
   <dialog class="enquiry-dialog" id="enquiry-dialog" aria-labelledby="enquiry-dialog-title"><button class="icon-button button-utility dialog-close" type="button" data-close-dialog="enquiry-dialog" aria-label="Close dialog" data-i18n-aria="closeDialog"><svg class="icon"><use href="#i-close"/></svg></button><p class="eyebrow" data-i18n="reviewEyebrow">ONE MORE STEP</p><h2 id="enquiry-dialog-title" data-i18n="reviewTitle">Your hello, ready to go.</h2><p data-i18n="reviewIntro">Copy this message, open Zalo and paste it into your conversation with Gary Agency. Your enquiry has not been sent yet.</p><pre id="enquiry-preview" tabindex="0"></pre><div class="review-actions"><button class="button" type="button" id="copy-enquiry"><svg class="icon"><use href="#i-copy"/></svg><span data-i18n="copyMessage">Copy message</span></button><a class="button button-outline button-secondary" href="https://zalo.me/+84356175046/" target="_blank" rel="noopener noreferrer"><span data-i18n="openZalo">Open Zalo</span><svg class="icon"><use href="#i-up"/></svg></a></div><p id="copy-status" class="copy-status" role="status" aria-live="polite"></p><button class="text-link edit-enquiry" type="button" data-close-dialog="enquiry-dialog" data-i18n="editEnquiry">Go back and edit</button></dialog>
+  <dialog id="visa-photo-lightbox" class="visa-gallery-lightbox" aria-label="Office photo gallery">
+    <div class="visa-gallery-backdrop" aria-hidden="true"></div>
+    <div class="visa-lightbox-header" data-gallery-controls>
+      <output class="visa-lightbox-counter" aria-live="polite" aria-atomic="true"></output>
+      <button type="button" class="visa-lightbox-button visa-lightbox-close" data-gallery-close aria-label="Close photo gallery" autofocus><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="visa-lightbox-stage">
+      <div class="visa-lightbox-fit"></div>
+      <button type="button" class="visa-lightbox-button visa-lightbox-nav" data-gallery-controls data-previous aria-label="Previous photo"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      <button type="button" class="visa-lightbox-button visa-lightbox-nav" data-gallery-controls data-next aria-label="Next photo"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+    </div>
+    <div class="visa-lightbox-filmstrip" data-gallery-controls role="group" aria-label="Choose a photo"></div>
+  </dialog>
   <noscript><div class="noscript-message">For personalised service details, call <a href="tel:+84356175046">+84 356 175 046</a> or <a href="https://zalo.me/+84356175046/">contact Gary Agency on Zalo</a>. The enquiry builder requires JavaScript.</div></noscript>
 </body>
 </html>

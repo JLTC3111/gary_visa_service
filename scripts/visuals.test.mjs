@@ -33,7 +33,8 @@ function harness({ ready = true, effects = false, loader, theme = 'dark' } = {})
   const browser = new Surface();
   const document = new Surface();
   const host = { dataset: {} };
-  const hero = {};
+  let galleryOpen = false;
+  const hero = {hasAttribute: name => name === 'data-gallery-lightbox-open' && galleryOpen};
   const calls = { loads: 0, mounts: 0, unmounts: 0, pauses: [], themes: [] };
   let observer;
   browser.CustomEvent = class { constructor(type, options) { this.type = type; this.detail = options.detail; } };
@@ -65,7 +66,8 @@ function harness({ ready = true, effects = false, loader, theme = 'dark' } = {})
     preference(value, resolvedTheme) {
       browser.dispatchEvent(new browser.CustomEvent('gary:visual-preferences', { detail: { effects: value, resolvedTheme } }));
     },
-    hidden(value) { document.visibilityState = value ? 'hidden' : 'visible'; document.dispatchEvent({ type: 'visibilitychange' }); }
+    hidden(value) { document.visibilityState = value ? 'hidden' : 'visible'; document.dispatchEvent({ type: 'visibilitychange' }); },
+    gallery(value) { galleryOpen = value; browser.dispatchEvent({type: 'gary:gallery-lightbox'}); }
   };
 }
 
@@ -175,6 +177,33 @@ test('introduction pauses after exactly 2.5 seconds of active first-frame playba
   assert.equal(scene.clock.pending(), 0);
   assert.equal(scene.calls.mounts, 1);
   scene.controller.destroy();
+});
+
+test('the gallery temporarily suspends the Hyperspeed introduction and preserves manual playback intent', async () => {
+  const scene = harness({effects: true});
+  try {
+    scene.gallery(true); scene.visible(true);
+    await settled();
+    assert.equal(scene.calls.loads, 0);
+    scene.gallery(false);
+    await settled();
+    scene.calls.ready();
+    scene.clock.advance(900);
+    scene.gallery(true);
+    assert.equal(scene.host.dataset.effectsState, 'paused');
+    scene.controller.togglePlayback();
+    scene.clock.advance(10_000);
+    scene.gallery(false);
+    assert.equal(scene.host.dataset.effectsState, 'active');
+    scene.clock.advance(1_599);
+    assert.equal(scene.host.dataset.effectsState, 'active');
+    scene.clock.advance(1);
+    assert.equal(scene.host.dataset.effectsState, 'paused');
+    scene.gallery(true); scene.gallery(false);
+    assert.equal(scene.host.dataset.effectsState, 'paused');
+    assert.equal(scene.calls.mounts, 1);
+    assert.equal(scene.calls.unmounts, 0);
+  } finally { scene.controller.destroy(); }
 });
 
 test('offscreen, hidden and effects-off periods do not consume the remaining introduction budget', async () => {

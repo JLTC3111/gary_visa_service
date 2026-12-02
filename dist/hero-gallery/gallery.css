@@ -1,0 +1,201 @@
+.visa-public .cinematic-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 4rem);
+}
+
+.visa-gallery {
+  --tile: clamp(200px, 23vw, 260px);
+  --gap: 14px;
+  min-width: 0;
+  pointer-events: auto;
+}
+
+.visa-gallery-viewport {
+  min-block-size: calc(var(--tile) * 9 / 13 + 8px);
+  padding-block: 4px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+
+.visa-gallery[data-overflow]:not(:has(:focus-visible)) .visa-gallery-viewport {
+  mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 16px), transparent);
+}
+
+.visa-gallery[data-loop]:not([data-native-scroll]) .visa-gallery-viewport { overflow: clip; }
+.visa-gallery[data-locked]:is([data-native-scroll], :not([data-loop])) .visa-gallery-viewport { overflow-x: hidden; }
+
+.visa-gallery-track,
+.visa-gallery-group {
+  display: flex;
+  inline-size: max-content;
+  gap: var(--gap);
+}
+
+.visa-gallery-track { padding-inline: 4px; }
+.visa-gallery-group[hidden] { display: none; }
+
+.visa-gallery[data-loop] .visa-gallery-track {
+  animation: visa-gallery-scroll var(--gallery-duration) linear infinite;
+}
+
+.visa-gallery:is([data-paused], [data-locked], [data-browsing], [data-offscreen]) .visa-gallery-track,
+.visa-gallery:has(.visa-gallery-thumb:focus-visible) .visa-gallery-track {
+  animation-play-state: paused;
+}
+
+.visa-gallery[data-browsing] .visa-gallery-track { transform: none !important; }
+
+@media (hover: hover) {
+  .visa-gallery:hover .visa-gallery-track { animation-play-state: paused; }
+}
+
+@keyframes visa-gallery-scroll {
+  to { transform: translateX(calc(-1 * var(--gallery-cycle))); }
+}
+
+.visa-gallery-thumb {
+  flex: none;
+  inline-size: var(--tile);
+  aspect-ratio: 13 / 9;
+  min-width: 0;
+  border: 0;
+  border-radius: 8px;
+  padding: 0;
+  overflow: hidden;
+  background: var(--hero-control);
+  cursor: zoom-in;
+}
+
+.visa-gallery-thumb:focus-visible { outline-offset: -3px; }
+.visa-gallery-thumb img, .visa-lightbox-filmstrip img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--photo-focal, center);
+}
+.visa-gallery-thumb[data-lifted] img { visibility: hidden; }
+
+.visa-gallery-actions {
+  display: flex;
+  align-items: end;
+  min-block-size: 48px;
+  padding-inline: 4px;
+}
+
+.visa-gallery-pause,
+.visa-lightbox-button {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  flex: none;
+  border: 1px solid var(--hero-control-border);
+  border-radius: 50%;
+  padding: 0;
+  background: var(--hero-control);
+  color: var(--hero-ink);
+  cursor: pointer;
+}
+.visa-gallery-pause[hidden], .visa-lightbox-button[hidden] { display: none; }
+.visa-gallery-pause:hover,
+.visa-lightbox-button:hover { background: var(--hero-control-hover); }
+.visa-gallery-pause .icon,
+.visa-lightbox-button .icon { inline-size: 19px; block-size: 19px; }
+
+@media (max-width: 900px) {
+  .visa-public .cinematic-content { grid-template-columns: minmax(0, 1fr); }
+  .visa-gallery { --tile: clamp(168px, 54vw, 245px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .visa-gallery-actions { display: none; }
+}
+
+html:has(.visa-gallery-lightbox) { scrollbar-gutter: stable; }
+html:has(.visa-gallery-lightbox[open]),
+html:has(.visa-gallery-lightbox[open]) .visa-public { overflow: hidden; }
+
+.visa-public dialog.visa-gallery-lightbox {
+  --hero-ink: #fff;
+  --hero-control: #15171dee;
+  --hero-control-hover: #343640;
+  --hero-control-border: #ffffff70;
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+           max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--hero-ink);
+  box-shadow: none;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: pan-y pinch-zoom;
+}
+
+.visa-public dialog.visa-gallery-lightbox[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(4px, 1.4vh, 14px);
+}
+
+.visa-public dialog.visa-gallery-lightbox::backdrop { background: transparent; backdrop-filter: none; }
+.visa-gallery-backdrop, .visa-lightbox-frame { position: absolute; inset: 0; pointer-events: none; }
+.visa-gallery-backdrop { z-index: -1; background: #09090def; backdrop-filter: blur(6px); }
+.visa-lightbox-frame { z-index: 0; }
+.visa-lightbox-picture { position: absolute; inset: 0 auto auto 0; transform-origin: top left; }
+.visa-lightbox-picture img { display: block; width: 100%; height: 100%; max-width: none; }
+.visa-lightbox-header, .visa-lightbox-stage, .visa-lightbox-filmstrip { position: relative; z-index: 1; }
+
+.visa-lightbox-header { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; }
+.visa-lightbox-counter { grid-column: 2; justify-self: center; font-size: .875rem; font-variant-numeric: tabular-nums; }
+.visa-lightbox-close { grid-column: 3; }
+.visa-lightbox-stage { min-width: 0; min-height: 0; }
+.visa-lightbox-fit { position: absolute; inset: 0 clamp(48px, 6vw, 84px); pointer-events: none; }
+.visa-lightbox-nav { position: absolute; top: 50%; translate: 0 -50%; }
+.visa-lightbox-nav[data-previous] { left: 0; }
+.visa-lightbox-nav[data-previous] .icon { rotate: 180deg; }
+.visa-lightbox-nav[data-next] { right: 0; }
+
+.visa-lightbox-filmstrip {
+  display: flex;
+  justify-content: safe center;
+  gap: 8px;
+  padding: 4px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+.visa-lightbox-filmstrip button {
+  flex: none;
+  inline-size: clamp(54px, 15vw, 70px);
+  block-size: 46px;
+  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  cursor: pointer;
+}
+.visa-lightbox-filmstrip button[aria-current="true"] { border-color: #fff; }
+.visa-lightbox-filmstrip img { border-radius: 4px; }
+.visa-gallery-lightbox :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+@media (max-width: 600px) {
+  .visa-lightbox-fit { inset-inline: 0; }
+}
+
+@media (forced-colors: active) {
+  .visa-gallery[data-overflow] .visa-gallery-viewport { mask-image: none; }
+  .visa-lightbox-filmstrip button[aria-current="true"] { border-color: Highlight; }
+}

@@ -115,7 +115,7 @@ html[data-visa-theme=light] .visa-public .cinematic-scrim {
 .visa-public .cinematic-content { width:100%;max-width:none;padding-block:clamp(11rem,24svh,18rem) clamp(6rem,12svh,8.5rem);pointer-events:none; }
 .visa-public .cinematic-content :is(h1,p) {pointer-events:auto;}
 .visa-public .cinematic-content h1 { font-size:clamp(2.75rem,6.3vw,5.75rem);font-weight:600;line-height:1.04;letter-spacing:-.05em;max-width:16ch;color:var(--hero-ink);margin:0;text-wrap:balance; }
-.visa-public .cinematic-content>p:not(.effects-fallback) { font-size:clamp(1rem,1.55vw,1.25rem);line-height:1.6;color:var(--hero-muted);max-width:51ch;margin-top:1.15rem; }
+.visa-public .cinematic-copy>p:not(.effects-fallback) { font-size:clamp(1rem,1.55vw,1.25rem);line-height:1.6;color:var(--hero-muted);max-width:51ch;margin-top:1.15rem; }
 .visa-public .cinematic-actions { display:flex;flex-wrap:wrap;gap:14px;margin-top:26px; }
 .visa-public .cinematic-button { display:inline-flex;align-items:center;justify-content:center;gap:22px;min-height:58px;padding:15px 23px;border-radius:14px;font-size:17px;font-weight:500;pointer-events:auto;transition:box-shadow .16s; }
 .visa-public .cinematic-primary { background:#f6f5f8;color:#19181f;border:1px solid #f6f5f8; }
@@ -299,7 +299,7 @@ html:not([data-visa-effects=on]) .visa-public [data-effects-hint] { display:none
  .visa-public .mobile-nav a { min-height:42px;font-size:14px; }
  .visa-public .cinematic-content { padding-block:clamp(10rem,36svh,15rem) 5.25rem; }
  .visa-public .cinematic-content h1 { font-size:clamp(2.375rem,8.5vw,4rem);line-height:1.08;letter-spacing:-.04em; }
- .visa-public .cinematic-content>p:not(.effects-fallback) { max-width:42ch;margin-top:1rem; }
+ .visa-public .cinematic-copy>p:not(.effects-fallback) { max-width:42ch;margin-top:1rem; }
  .visa-public .cinematic-scrim { background:linear-gradient(0deg,#111016 0%,#111016e0 29%,#1110167a 61%,transparent 83%); }
  html[data-visa-theme=light] .visa-public .cinematic-scrim { background:linear-gradient(0deg,#edf6ff 0%,#f7fbfff5 30%,#f7fbffb3 62%,transparent 83%); }
  .visa-public .cinematic-button { min-height:50px;padding:12px 17px;font-size:14px;border-radius:10px;gap:12px; }

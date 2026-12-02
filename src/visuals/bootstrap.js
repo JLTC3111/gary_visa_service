@@ -23,6 +23,7 @@ export function createVisualEffectsController({
   let introduction = true, remaining = 2_500, wantsPlayback = true;
   let runningSince = null, deadline = null, deadlineGeneration = 0;
   const visiblePage = () => visible && document.visibilityState !== 'hidden';
+  const lightboxOpen = () => hero.hasAttribute?.('data-gallery-lightbox-open') === true;
   const status = value => {
     host.dataset.effectsState = value;
     if (value === lastStatus) return;
@@ -68,7 +69,7 @@ export function createVisualEffectsController({
     });
   };
   const togglePlayback = () => {
-    if (disposed || !enabled || !renderer || !frameReady || !visiblePage()) return;
+    if (disposed || !enabled || !renderer || !frameReady || !visiblePage() || lightboxOpen()) return;
     stopIntroductionClock();
     introduction = false;
     wantsPlayback = !wantsPlayback;
@@ -76,7 +77,8 @@ export function createVisualEffectsController({
   };
   const reconcile = async () => {
     if (disposed) return;
-    const active = enabled && visiblePage() && wantsPlayback;
+    const canRender = enabled && visiblePage() && !lightboxOpen();
+    const active = canRender && wantsPlayback;
     if (!enabled) {
       generation++;
       pending = false;
@@ -85,14 +87,14 @@ export function createVisualEffectsController({
       return;
     }
     if (renderer) {
-      renderer.setPaused(!active);
+      renderer.setPaused(!canRender || (frameReady && !active));
       syncIntroductionClock(active && frameReady);
       status(active ? frameReady ? 'active' : 'loading' : 'paused');
       return;
     }
     syncIntroductionClock(false);
     if (failed) { status('unavailable'); return; }
-    if (!visiblePage()) { status('idle'); return; }
+    if (!canRender) { status('idle'); return; }
     if (pending) return;
     pending = true;
     const token = ++generation;
@@ -102,7 +104,7 @@ export function createVisualEffectsController({
       const { mountHyperspeed } = await modulePromise;
       if (disposed || token !== generation) return;
       pending = false;
-      if (!enabled || !visiblePage()) { void reconcile(); return; }
+      if (!enabled || !visiblePage() || lightboxOpen()) { void reconcile(); return; }
       // A fresh context needs its first frame even if a previous scene was
       // manually paused. After it is ready, preserve the page's playback intent.
       renderer = mountHyperspeed(host, hero, {
@@ -142,6 +144,7 @@ export function createVisualEffectsController({
   buttons.forEach(button => button.addEventListener('click', togglePlayback));
   observer?.observe(hero);
   browser.addEventListener('gary:visual-preferences', onPreference);
+  browser.addEventListener('gary:gallery-lightbox', onVisibility);
   document.addEventListener('visibilitychange', onVisibility);
   void reconcile();
   return {
@@ -152,6 +155,7 @@ export function createVisualEffectsController({
       generation++;
       observer?.disconnect();
       browser.removeEventListener('gary:visual-preferences', onPreference);
+      browser.removeEventListener('gary:gallery-lightbox', onVisibility);
       document.removeEventListener('visibilitychange', onVisibility);
       buttons.forEach(button => button.removeEventListener('click', togglePlayback));
       destroyRenderer();

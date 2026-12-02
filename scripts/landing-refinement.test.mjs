@@ -4,6 +4,8 @@ import {readFile} from 'node:fs/promises';
 import {build} from 'esbuild';
 import {JSDOM} from 'jsdom';
 import {initFormControls} from '../dist/form-controls.js';
+import {mountHeroGallery} from '../dist/hero-gallery/gallery.js';
+import {photoPose} from '../dist/hero-gallery/lightbox.js';
 
 async function publicPage(){
  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
@@ -102,4 +104,98 @@ test('hero service selection supports keyboard type-ahead and opens the selected
   assert.equal(d.querySelector('#service-dialog-title').textContent,'Work permits');
   assert.equal(d.querySelector('#service-dialog').open,true);
  }finally{controls.close();h.dom.window.close();assert.deepEqual(h.errors,[])}
+});
+
+const rect = (left, top, width, height) => ({left, top, width, height, right:left+width, bottom:top+height});
+
+test('lightbox geometry uses the visible thumbnail crop, then fits the whole photo at a uniform scale', () => {
+  const photo = {width:1200, height:900, focal:[50,90]}, screen = rect(0,0,1000,800);
+  const tile = rect(680,350,260,180);
+  const first = photoPose(photo, tile, screen, {clip:rect(690,350,250,180),radius:'8px'});
+  assert.equal(first.clipPath, 'inset(350px 60px 270px 690px round 8px)');
+  assert.equal(first.transform, `translate(680px, ${350-15*.9}px) scale(${260/1200})`);
+  assert.deepEqual(photoPose(photo, rect(100,100,800,600), screen), {
+    clipPath: 'inset(100px 100px 100px 100px round 0px)', transform: `translate(100px, 100px) scale(${2/3})`
+  });
+});
+
+test('hero gallery opens from its thumbnail, supports keyboard and filmstrip navigation, and restores focus', async () => {
+  const h = await publicPage();
+  try {
+    const {d,w} = h;
+    const hero = d.getElementById('visa-cinematic-hero'), gallery = hero.querySelector('[data-hero-gallery]');
+    const dialog = d.getElementById('visa-photo-lightbox');
+    const viewport = gallery.querySelector('.visa-gallery-viewport');
+    const motion = [], transitions = [];
+    w.HTMLElement.prototype.animate = function(frames, timing) {
+      motion.push({node:this,frames,timing});
+      return {finished:Promise.resolve(),cancel(){}};
+    };
+    Object.defineProperties(d.documentElement, {clientWidth:{value:1440},clientHeight:{value:900}});
+    w.addEventListener('gary:gallery-lightbox', () => transitions.push(hero.hasAttribute('data-gallery-lightbox-open')));
+    dialog.getBoundingClientRect = () => rect(0,0,1440,900);
+    dialog.querySelector('.visa-lightbox-fit').getBoundingClientRect = () => rect(80,65,1280,740);
+    viewport.getBoundingClientRect = () => rect(740,400,620,188);
+    mountHeroGallery(gallery, dialog);
+    const tiles = [...gallery.querySelector('[data-gallery-photos]').children];
+    tiles.forEach((tile,index) => { tile.getBoundingClientRect = () => rect(744+274*index,404,260,180); tile.style.borderRadius = '8px'; });
+    const close = dialog.querySelector('[data-gallery-close]');
+    const film = [...dialog.querySelector('.visa-lightbox-filmstrip').children];
+    tiles[0].click();
+    assert.equal(dialog.open,true);
+    assert.equal(d.activeElement,close);
+    assert.deepEqual(transitions,[true]);
+    assert.ok(tiles[0].hasAttribute('data-lifted'));
+    const open = motion.find(entry => entry.node.className === 'visa-lightbox-frame');
+    assert.equal(open.timing.duration,520);
+    assert.equal(open.frames[0].clipPath,'inset(404px 436px 316px 744px round 8px)');
+    assert.notEqual(open.frames[0].clipPath,open.frames[1].clipPath);
+    await new Promise(setImmediate);
+    close.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Tab',shiftKey:true,bubbles:true,cancelable:true}));
+    assert.equal(d.activeElement,film[2]);
+    film[2].dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+    assert.equal(dialog.querySelector('output').textContent,'2 / 3');
+    assert.equal(film[1].getAttribute('aria-current'),'true');
+    await new Promise(setImmediate);
+    film[1].click();
+    close.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+    const returning = motion.find(entry => entry.timing.duration === 390 && entry.node.className === 'visa-lightbox-frame');
+    assert.equal(returning.frames[1].clipPath,'inset(404px 162px 316px 1018px round 8px)');
+    await new Promise(setImmediate);
+    assert.equal(dialog.open,false);
+    assert.equal(d.activeElement,tiles[0]);
+    assert.deepEqual(transitions,[true,false]);
+    assert.equal(gallery.querySelector('[data-lifted]'),null);
+  } finally { h.dom.window.close(); assert.deepEqual(h.errors,[]); }
+});
+
+test('native gallery touch scroll hands its position back to the loop after the lightbox closes', async () => {
+  const h = await publicPage();
+  try {
+    const {d,w} = h, gallery = d.querySelector('[data-hero-gallery]');
+    const dialog = d.getElementById('visa-photo-lightbox'), viewport = gallery.querySelector('.visa-gallery-viewport');
+    const track = gallery.querySelector('.visa-gallery-track'), primary = track.firstElementChild;
+    const loop = {animationName:'visa-gallery-scroll',currentTime:2000};
+    w.matchMedia = query => ({matches:query.includes('no-preference') || query.includes('max-width'),addEventListener(){}});
+    track.getAnimations = () => [loop];
+    primary.getBoundingClientRect = () => rect(0,0,650,180);
+    Object.defineProperty(viewport,'clientWidth',{value:300});
+    mountHeroGallery(gallery,dialog);
+    assert.equal(gallery.hasAttribute('data-loop'),true);
+    assert.equal(gallery.querySelector('.visa-gallery-pause').hidden,false);
+    viewport.dispatchEvent(new w.TouchEvent('touchstart',{bubbles:true}));
+    assert.equal(gallery.hasAttribute('data-browsing'),true);
+    assert.equal(viewport.scrollLeft,30);
+    viewport.scrollLeft = 180;
+    viewport.dispatchEvent(new w.TouchEvent('touchend',{bubbles:true}));
+    primary.firstElementChild.click();
+    assert.equal(dialog.open,true);
+    assert.equal(viewport.scrollLeft,180);
+    dialog.querySelector('[data-gallery-close]').click();
+    await new Promise(setImmediate);
+    assert.equal(dialog.open,false);
+    assert.equal(gallery.hasAttribute('data-browsing'),false);
+    assert.equal(viewport.scrollLeft,0);
+    assert.equal(loop.currentTime,12000);
+  } finally { h.dom.window.close(); assert.deepEqual(h.errors,[]); }
 });
