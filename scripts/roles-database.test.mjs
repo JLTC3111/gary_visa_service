@@ -87,6 +87,59 @@ async function installConflictHotfix(h){
 }
 
 const visibilityMigration='20261125182549_visa_staff_visibility_and_media_ownership.sql';
+const ownerAdminGrantsMigration='20261202131438_visa_site_owner_admin_grants.sql';
+
+test('only active Visa Site Owners can grant Operations Admin and CMS Admin',async()=>{
+ const h=await setup({teamManagement:true,cmsLifecycle:true});
+ const rejects=(name,args,code,message)=>assert.rejects(h.rpc(name,args),error=>error.code===code&&error.message===message);
+ try{
+  await installTrashLifecycle(h);
+  await h.db.exec(await sql('migrations/20261118154222_visa_profile_avatars.sql'));
+  for(const file of [visibilityMigration,ownerAdminGrantsMigration])await h.db.exec(await sql('migrations/'+file));
+  await h.q('update gary_private.staff_members set site_owner=true where user_id in ($1,$2)',[uid.staff2,uid.noAccess]);
+  await h.q("insert into gary_private.cms_members(user_id,role) values($1,'admin')",[uid.admin]);
+
+  const promotion=[uid.staff,null,null,'admin','staff','admin',null];
+  await h.as('admin');
+  assert.equal((await h.rpc('gary_staff_access_list')).site_owner,false);
+  await rejects('gary_edit_staff_member',promotion,'42501','AGENCY_PROTECTED_ROLE');
+  await rejects('gary_set_operations_role',[uid.staff,'admin','staff'],'42501','AGENCY_PROTECTED_ROLE');
+  await rejects('gary_set_cms_role',[uid.staff,'admin',null],'42501','AGENCY_PROTECTED_ROLE');
+  await rejects('gary_add_staff_member',['newcomer@example.test',null,'admin',null],'42501','AGENCY_PROTECTED_ROLE');
+
+  await h.as('staff2');
+  const list=await h.rpc('gary_staff_access_list');
+  assert.equal(list.site_owner,true);
+  assert.equal(list.operations_role,'staff');
+  assert.equal(list.cms_role,null);
+  const editable=list.members.find(row=>row.user_id===uid.staff);
+  assert.equal(editable.manage_operations,true);
+  assert.equal(editable.manage_cms,true);
+  const protectedOwner=list.members.find(row=>row.user_id===uid.noAccess);
+  assert.equal(protectedOwner.manage_operations||protectedOwner.manage_cms||protectedOwner.manage_membership,false);
+  await rejects('gary_set_operations_role',[uid.noAccess,'admin',null],'42501','AGENCY_PROTECTED_ROLE');
+  await rejects('gary_set_cms_role',[uid.staff2,'admin',null],'42501','AGENCY_SELF_ROLE_DENIED');
+  await rejects('gary_set_operations_role',[uid.manager,'admin','staff'],'PT409','AGENCY_ROLE_CONFLICT');
+  assert.equal((await h.rpc('gary_lookup_staff_account',['newcomer@example.test'])).email,'newcomer@example.test');
+  assert.equal((await h.rpc('gary_edit_staff_member',promotion)).user_id,uid.staff);
+  assert.equal((await h.rpc('gary_add_staff_member',['newcomer@example.test','admin','admin',null])).user_id,uid.newcomer);
+  await rejects('gary_set_cms_role',[uid.staff,'publisher','admin'],'42501','AGENCY_PROTECTED_ROLE');
+
+  await h.as('staff');
+  assert.deepEqual(await h.rpc('gary_my_access'),{member:true,operations:'admin',cms:'admin',site_owner:false});
+  await rejects('gary_set_cms_role',[uid.manager,'admin',null],'42501','AGENCY_PROTECTED_ROLE');
+  await h.owner();
+  const events=(await h.q(`select scope,from_role,to_role,actor_id from gary_private.access_events
+    where member_id=$1 and to_role='admin' and source='portal' order by scope`,[uid.staff])).rows;
+  assert.deepEqual(events,[
+    {scope:'cms',from_role:null,to_role:'admin',actor_id:uid.staff2},
+    {scope:'operations',from_role:'staff',to_role:'admin',actor_id:uid.staff2},
+  ]);
+  await h.q("update auth.users set banned_until=now()+interval '1 hour' where id=$1",[uid.staff2]);
+  await h.as('staff2');
+  await rejects('gary_set_operations_role',[uid.manager,'admin','manager'],'42501','AGENCY_OPERATIONS_ADMIN_REQUIRED');
+ }finally{await h.db.close();}
+});
 
 test('Visa staff visibility, direct requests and media management respect both roles and verified ownership',async()=>{
  const h=await setup({teamManagement:true,cmsLifecycle:true});

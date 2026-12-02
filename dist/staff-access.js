@@ -70,6 +70,7 @@ export function createStaffAccess({
  const compactCopy = () => narrowWorkspaceCopy[doc.documentElement.lang==='vi'?'vi':'en'];
  const cardLayout = () => win.getComputedStyle(list).getPropertyValue('--staff-access-card-layout').trim()==='1';
  const roleName = (scope,role) => t(role?'role_'+scope+'_'+role:'noAccess');
+ const assignableRoles = scope => state.authority?.siteOwner ? [...choices[scope],'admin'] : choices[scope];
  const canEdit = member => member.manage_membership || scopes.some(scope=>member['manage_'+scope]);
  const blocked = () => state.loading || Boolean(state.busy);
  const canAdd = () => scopes.some(scope=>state.authority?.[scope]);
@@ -113,7 +114,7 @@ export function createStaffAccess({
   for(const scope of scopes){
    const select=control(scope),hint=$('#staff-access-'+scope+'-hint');
    const allowed=Boolean(member?member['manage_'+scope]:state.authority?.[scope]);
-   const values=allowed?['',...choices[scope]]:[member?.[scope+'_role']??''];
+   const values=allowed?['',...assignableRoles(scope)]:[member?.[scope+'_role']??''];
    const options=values.map(value=>[value,roleName(scope,value)]);
    const signature=JSON.stringify(options);
    if(select.dataset.options!==signature){
@@ -368,7 +369,8 @@ export function createStaffAccess({
    if(generation!==state.generation||request!==state.request||!canView())return;
    if(!Array.isArray(result?.members))throw new Error('Invalid staff list');
    state.members=result.members;state.photos.clear();
-   state.authority={operations:result.operations_role==='admin',cms:result.cms_role==='admin'};
+   const siteOwner=result.site_owner===true;
+   state.authority={siteOwner,operations:siteOwner||result.operations_role==='admin',cms:siteOwner||result.cms_role==='admin'};
    syncEdits();
    void loadPhotos(generation,request);
   }catch(error){
@@ -456,7 +458,7 @@ export function createStaffAccess({
   if(invalidName(name)){editorNotice(draft,'staffNameInvalid',true);fullName.focus();return;}
   const roles=Object.fromEntries(scopes.map(scope=>{
    const value=draft.values[scope];
-   return [scope,state.authority[scope]&&choices[scope].includes(value)?value:null];
+   return [scope,state.authority[scope]&&assignableRoles(scope).includes(value)?value:null];
   }));
   if(!roles.operations&&!roles.cms){
    editorNotice(draft,'staffAddRoleRequired',true);

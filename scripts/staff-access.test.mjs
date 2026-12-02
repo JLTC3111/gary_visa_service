@@ -11,7 +11,7 @@ const ids=Object.fromEntries(['self','peer','staff','editor'].map((name,i)=>[nam
 const result=data=>({data,error:null});
 const failure=(code,message)=>({data:null,error:{code,message}});
 
-function harness({operationsAdmin=true,cmsAdmin=false,respond=()=>null,storage,avatarReferences=[],width=1440}={}){
+function harness({operationsAdmin=true,cmsAdmin=false,siteOwner=false,respond=()=>null,storage,avatarReferences=[],width=1440}={}){
  const dom=new JSDOM(html,{url:'http://localhost:4173/portal.html?area=staff',pretendToBeVisual:true});
  dom.window.innerWidth=width;
  const doc=dom.window.document,$=selector=>doc.querySelector(selector),calls=[],notices=[];
@@ -27,8 +27,8 @@ function harness({operationsAdmin=true,cmsAdmin=false,respond=()=>null,storage,a
   {user_id:ids.editor,display_name:'',email:'dung@example.test',operations_role:null,cms_role:'editor',account:'unavailable'}
  ].map(member=>({account:'active',display_name_override:null,...member}));
  const capabilities=member=>({
-  ...member,manage_operations:operationsAdmin&&!member.self&&member.operations_role!=='admin',
-  manage_cms:cmsAdmin&&!member.self&&member.cms_role!=='admin',
+  ...member,manage_operations:(siteOwner||operationsAdmin)&&!member.self&&member.operations_role!=='admin',
+  manage_cms:(siteOwner||cmsAdmin)&&!member.self&&member.cms_role!=='admin',
   manage_membership:!member.self&&member.operations_role!=='admin'&&member.cms_role!=='admin'&&
    (!member.operations_role||operationsAdmin)&&(!member.cms_role||cmsAdmin)
  });
@@ -38,7 +38,7 @@ function harness({operationsAdmin=true,cmsAdmin=false,respond=()=>null,storage,a
  },rpc:async(name,args)=>{
   calls.push({name,args});
   const custom=respond(name,args);if(custom)return custom;
-  if(name==='gary_staff_access_list')return result({members:members.map(capabilities),operations_role:operationsAdmin?'admin':null,cms_role:cmsAdmin?'admin':null});
+  if(name==='gary_staff_access_list')return result({members:members.map(capabilities),operations_role:operationsAdmin?'admin':null,cms_role:cmsAdmin?'admin':null,site_owner:siteOwner});
   if(name==='gary_lookup_staff_account')return result({email:args.p_email.toLowerCase(),full_name:'Verified Name'});
   if(name==='gary_add_staff_member'){
    const user_id=`10000000-0000-4000-8000-00000000001${members.length}`;
@@ -89,6 +89,26 @@ test('Team Access displays visible accounts to read-only staff without offering 
   assert.equal(h.action(ids.self,'edit'),null);
   assert.equal(h.action(ids.self,'more'),null);
  }finally{h.close();}
+});
+
+test('only a Visa Site Owner sees both Admin choices when adding or promoting a team member',async()=>{
+ const ordinary=harness({operationsAdmin:true,cmsAdmin:true});
+ const owner=harness({operationsAdmin:false,cmsAdmin:false,siteOwner:true});
+ const values=(h,scope)=>[...h.control(scope).options].map(option=>option.value);
+ try{
+  await ordinary.controller.enter();ordinary.openAdd();
+  for(const scope of ['operations','cms'])assert.equal(values(ordinary,scope).includes('admin'),false);
+  await owner.controller.enter();owner.openAdd();
+  for(const scope of ['operations','cms'])assert.equal(values(owner,scope).includes('admin'),true);
+  await owner.submit({email:'new-verified@example.test',operations:'admin',cms:'admin'});
+  assert.deepEqual(owner.rpcs('gary_add_staff_member').map(({p_operations_role,p_cms_role})=>[p_operations_role,p_cms_role]),[['admin','admin']]);
+  owner.action(ids.staff,'edit').click();
+  for(const scope of ['operations','cms'])assert.equal(values(owner,scope).includes('admin'),true);
+  await owner.submit({operations:'admin',cms:'admin'});
+  assert.deepEqual(owner.rpcs('gary_edit_staff_member').map(({p_operations_role,p_cms_role})=>[p_operations_role,p_cms_role]),[['admin','admin']]);
+  assert.equal(owner.action(ids.peer,'edit'),null);
+  assert.equal(owner.action(ids.self,'edit'),null);
+ }finally{ordinary.close();owner.close();}
 });
 
 test('Team Access preserves eligible portraits, initials and action focus',async()=>{
