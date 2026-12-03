@@ -11,7 +11,7 @@ const controls = await readFile(new URL('../dist/appearance.js', import.meta.url
 const html = await readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
 const css = await readFile(new URL('../dist/public-design.css', import.meta.url), 'utf8');
 const app = await build({ entryPoints: ['dist/app.js'], bundle: true, write: false, format: 'iife', platform: 'browser' });
-function environment({ dark = false, reduce = false, saveData = false, stored = {}, language = false, squish = false } = {}) {
+function environment({ dark = false, hour = 12, reduce = false, saveData = false, stored = {}, language = false, squish = false } = {}) {
   const dom = new JSDOM(html, { url: 'https://visa.garyhome.vn/', runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window, queries = new Map();
   w.matchMedia = query => { if (!queries.has(query)) queries.set(query, { matches: query.includes('color-scheme') ? dark : reduce, listeners: [], addEventListener(_, fn) { this.listeners.push(fn); } }); return queries.get(query); };
@@ -20,6 +20,7 @@ function environment({ dark = false, reduce = false, saveData = false, stored = 
   w.HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new w.Event('close')); };
   Object.defineProperty(w.navigator, 'connection', { value: { saveData, addEventListener() {} } });
   for (const [key, value] of Object.entries(stored)) w.localStorage.setItem(key, value);
+  w.Date.prototype.getHours = () => hour;
   w.eval(init);
   const switches = squish ? mountSquishSwitches(w.document) : null;
   if (language) w.eval(app.outputFiles[0].text);
@@ -63,7 +64,7 @@ test('Squish Switch uses Visa’s existing preferences, localized accessible sta
     assert.equal(effects.getAttribute('aria-checked'), 'true');
     h.w.setGaryVisaEffects(false);
     assert.equal(effects.getAttribute('aria-checked'), 'false');
-    assert.equal(h.w.garyVisaPreferences.theme, 'system');
+    assert.equal(h.w.garyVisaPreferences.theme, 'automatic');
   } finally { h.switches.destroy(); h.dom.window.close(); }
 });
 
@@ -110,7 +111,7 @@ test('Squish Switch stretches on drag, cancels on Escape and commits once on rel
   } finally { h.switches.destroy(); h.dom.window.close(); }
 });
 
-test('Squish Switch follows the Visa news page’s localized server-rendered article links', async () => {
+test('the Visa news page serves localized article links and the three appearance choices', async () => {
   const shell = await readFile(new URL('../dist/articles.html', import.meta.url), 'utf8');
   const slug = 'work-permit-guide';
   const dom = new JSDOM(renderArticleDocument(shell, { language: 'vi', slug }), { url: `https://visa.garyhome.vn/vi/news/${slug}` });
@@ -119,6 +120,9 @@ test('Squish Switch follows the Visa news page’s localized server-rendered art
     const button = d.querySelector('#article-languages [role=switch]');
     const english = d.querySelector('[data-article-lang=en]');
     const routes = [];
+    const appearance = d.getElementById('article-theme');
+    assert.deepEqual([...appearance.options].map(option => [option.value, option.textContent]), [['automatic','Tự động'],['light','Sáng'],['dark','Tối']]);
+    assert.equal(appearance.value, 'automatic');
     english.addEventListener('click', event => { event.preventDefault(); routes.push(event.currentTarget.pathname); });
     assert.equal(button.getAttribute('aria-checked'), 'true');
     button.click();
@@ -164,19 +168,20 @@ test('reduced motion and data saving default to no WebGL; explicit preference is
   }
 });
 
-test('theme System follows OS changes and appearance does not change effects', () => {
-  const h = environment({ dark: true, stored: { 'gary-visa-effects': 'off' } });
+test('legacy System becomes Automatic, and changing appearance preserves visual effects', () => {
+  const h = environment({ dark: true, hour: 22, stored: { 'gary-visa-effects': 'off', 'gary-visa-theme': 'system' } });
   try {
+    assert.equal(h.w.localStorage.getItem('gary-visa-theme'), 'automatic');
     assert.equal(h.d.documentElement.dataset.visaTheme, 'dark');
-    const mq = h.queries.get('(prefers-color-scheme: dark)'); mq.matches = false; mq.listeners.forEach(fn => fn());
+    h.w.Date.prototype.getHours = () => 6;
+    h.w.dispatchEvent(new h.w.Event('pageshow'));
     assert.equal(h.d.documentElement.dataset.visaTheme, 'light');
     h.d.querySelector('[data-theme-choice="dark"]').click();
     assert.equal(h.w.localStorage.getItem('gary-visa-theme'), 'dark');
     assert.equal(h.w.garyVisaPreferences.effects, false);
     assert.equal(h.d.querySelector('[data-theme-choice="dark"]').getAttribute('aria-pressed'), 'true');
-    mq.matches = true; mq.listeners.forEach(fn => fn());
-    mq.matches = false; mq.listeners.forEach(fn => fn());
-    assert.equal(h.d.documentElement.dataset.visaTheme, 'dark', 'explicit appearance ignores system changes');
+    h.w.dispatchEvent(new h.w.Event('focus'));
+    assert.equal(h.d.documentElement.dataset.visaTheme, 'dark', 'explicit appearance ignores clock updates');
   } finally { h.dom.window.close(); }
 });
 
@@ -251,7 +256,7 @@ test('opening preferences closes competing header navigation without changing se
 });
 
 test('all languages, appearance modes and effects combinations persist independently after reopening and reload', () => {
-  for (const locale of ['en', 'vi']) for (const theme of ['light', 'dark', 'system']) for (const effects of ['on', 'off']) {
+  for (const locale of ['en', 'vi']) for (const theme of ['light', 'dark', 'automatic']) for (const effects of ['on', 'off']) {
     const h = environment({ dark: true, language: true });
     let saved;
     try {
@@ -261,7 +266,7 @@ test('all languages, appearance modes and effects combinations persist independe
       h.panel.querySelector(`[data-effects-choice="${effects}"]`).click();
       assert.equal(h.panel.hidden, false, 'choosing settings keeps the popover open');
       assert.equal(h.d.documentElement.lang, locale);
-      assert.equal(h.d.documentElement.dataset.visaTheme, theme === 'system' ? 'dark' : theme);
+      assert.equal(h.d.documentElement.dataset.visaTheme, theme === 'automatic' ? 'light' : theme);
       assert.equal(h.w.garyVisaPreferences.effects, effects === 'on');
       assert.equal(h.panel.querySelector('[data-theme-choice][aria-pressed="true"]').dataset.themeChoice, theme);
       assert.equal(h.panel.querySelector('[data-effects-choice][aria-pressed="true"]').dataset.effectsChoice, effects);
@@ -358,48 +363,46 @@ test('unified controls preserve the real lazy lifecycle: no disabled import, no 
   assert.equal(calls.unmounts, 2);
 });
 
-test('theme Squish Switch keeps Light, Dark and System, including persistence and system changes', () => {
-  const h = environment({ dark: true, reduce: true, squish: true });
+test('theme Squish Switch keeps Light, Dark and Automatic through clock changes', () => {
+  const h = environment({ hour: 22, reduce: true, squish: true });
   try {
     const theme = h.panel.querySelector('[data-squish-mode="theme"] [role="radiogroup"]');
     const radios = [...theme.querySelectorAll('[role="radio"]')];
-    assert.deepEqual(radios.map(radio => radio.textContent), ['Light', 'Dark', 'System', 'Automatic']);
+    assert.deepEqual(radios.map(radio => radio.textContent), ['Light', 'Dark', 'Automatic']);
     assert.equal(radios.filter(radio => radio.getAttribute('aria-checked') === 'true').length, 1);
-    assert.equal(theme.dataset.choice, 'system');
+    assert.equal(theme.dataset.choice, 'automatic');
     assert.equal(theme.dataset.resolved, 'dark');
-    assert.equal(theme.getAttribute('aria-label'), 'Appearance, System, currently dark');
-    assert.equal(theme.style.getPropertyValue('--ss-position'), String(2/3));
+    assert.equal(theme.getAttribute('aria-label'), 'Appearance, Automatic, currently dark');
+    assert.equal(theme.style.getPropertyValue('--ss-position'), '1');
     assert.equal(theme.style.getPropertyValue('--ss-squish'), '1');
-    assert.equal(h.panel.querySelector('[data-theme-choice="system"]').hidden, true);
+    assert.equal(h.panel.querySelector('[data-theme-choice="automatic"]').hidden, true);
     assert.equal(h.panel.querySelectorAll('[data-squish-mode="theme"] [role="radiogroup"]').length, 1);
     key(h, theme, 'ArrowLeft');
     assert.equal(h.w.localStorage.getItem('gary-visa-theme'), 'dark');
     assert.equal(theme.dataset.choice, 'dark');
-    assert.equal(theme.style.getPropertyValue('--ss-position'), String(1/3));
+    assert.equal(theme.style.getPropertyValue('--ss-position'), '0.5');
     assert.equal(h.panel.querySelector('[data-theme-choice="dark"]').getAttribute('aria-pressed'), 'true');
-    const color = h.queries.get('(prefers-color-scheme: dark)');
-    color.matches = false;
-    color.listeners.forEach(fn => fn());
+    h.w.Date.prototype.getHours = () => 12;
+    h.w.dispatchEvent(new h.w.Event('pageshow'));
     assert.equal(h.d.documentElement.dataset.visaTheme, 'dark');
     assert.equal(theme.dataset.resolved, 'dark');
     key(h, theme, 'ArrowRight');
-    assert.equal(h.w.garyVisaPreferences.theme, 'system');
-    color.listeners.forEach(fn => fn());
+    assert.equal(h.w.garyVisaPreferences.theme, 'automatic');
     assert.equal(h.d.documentElement.dataset.visaTheme, 'light');
     assert.equal(theme.dataset.resolved, 'light');
-    assert.equal(theme.dataset.choice, 'system');
-    assert.equal(theme.getAttribute('aria-label'), 'Appearance, System, currently light');
-    assert.equal(theme.style.getPropertyValue('--ss-position'), String(2/3));
+    assert.equal(theme.dataset.choice, 'automatic');
+    assert.equal(theme.getAttribute('aria-label'), 'Appearance, Automatic, currently light');
+    assert.equal(theme.style.getPropertyValue('--ss-position'), '1');
     h.d.documentElement.lang = 'vi';
     h.d.dispatchEvent(new h.w.Event('gary:language'));
-    assert.equal(theme.getAttribute('aria-label'), 'Giao diện, Hệ thống, đang sáng');
-    assert.equal(theme.querySelector('[role="radio"][aria-checked="true"]').textContent, 'Hệ thống');
+    assert.equal(theme.getAttribute('aria-label'), 'Giao diện, Tự động, đang sáng');
+    assert.equal(theme.querySelector('[role="radio"][aria-checked="true"]').textContent, 'Tự động');
     key(h, theme, 'Home');
     assert.equal(h.w.garyVisaPreferences.theme, 'light');
     assert.equal(h.d.documentElement.dataset.visaTheme, 'light');
-    color.matches = true;
-    color.listeners.forEach(fn => fn());
-    assert.equal(theme.dataset.choice, 'light', 'an explicit theme stays put when the system changes');
+    h.w.Date.prototype.getHours = () => 22;
+    h.w.dispatchEvent(new h.w.Event('pageshow'));
+    assert.equal(theme.dataset.choice, 'light', 'an explicit theme stays put when the clock changes');
     h.w.Date.prototype.getHours = () => 12;
     key(h, theme, 'End');
     assert.equal(h.w.localStorage.getItem('gary-visa-theme'), 'automatic');
@@ -416,7 +419,7 @@ test('theme Squish Switch squashes while dragged, cancels on Escape and snaps wh
     h.trigger.click();
     const theme = h.panel.querySelector('[data-squish-mode="theme"] [role="radiogroup"]');
     assert.equal(h.panel.hidden, false);
-    assert.equal(theme.style.getPropertyValue('--ss-position'), String(2/3));
+    assert.equal(theme.style.getPropertyValue('--ss-position'), '1');
     const pointer = (type, clientX) => {
       const event = new h.w.MouseEvent(type, { bubbles: true, button: 0, clientX, detail: 1 });
       Object.defineProperty(event, 'pointerId', { value: 7 });
@@ -427,19 +430,19 @@ test('theme Squish Switch squashes while dragged, cancels on Escape and snaps wh
     h.w.cancelAnimationFrame = () => { frame = null; };
     pointer('pointerdown', 200);
     pointer('pointermove', 197);
-    assert.equal(theme.style.getPropertyValue('--ss-position'), String(2/3));
+    assert.equal(theme.style.getPropertyValue('--ss-position'), '1');
     pointer('pointermove', 80);
     assert.ok(Number(theme.style.getPropertyValue('--ss-squish')) > 1);
-    assert.equal(theme.dataset.choice, 'system');
+    assert.equal(theme.dataset.choice, 'automatic');
     key(h, theme, 'Escape');
     assert.equal(h.panel.hidden, false);
-    assert.equal(theme.dataset.choice, 'system');
+    assert.equal(theme.dataset.choice, 'automatic');
     assert.equal(theme.hasAttribute('data-held'), false);
     assert.ok(frame, 'an interrupted drag springs back');
     const motion = h.queries.get('(prefers-reduced-motion: reduce)');
     motion.matches = true;
     motion.listeners.forEach(listener => listener());
-    assert.equal(theme.style.getPropertyValue('--ss-position'), String(2/3));
+    assert.equal(theme.style.getPropertyValue('--ss-position'), '1');
     assert.equal(theme.style.getPropertyValue('--ss-squish'), '1');
     pointer('pointerdown', 200);
     pointer('pointermove', 40);

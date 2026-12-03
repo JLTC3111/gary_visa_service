@@ -11,23 +11,24 @@ const init=await readFile(new URL('../dist/appearance-init.js',import.meta.url),
 const scope=await readFile(new URL('../dist/portal-theme-init.js',import.meta.url),'utf8');
 const css=await readFile(new URL('../dist/portal-theme.css',import.meta.url),'utf8');
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
-function harness({theme='system',dark=false,lang='en',role='staff',width=1440,stored=true}={}){
+function harness({theme='automatic',hour=12,lang='en',role='staff',width=1440,stored=true}={}){
  const dom=new JSDOM(html,{url:'https://visa.garyhome.vn/portal.html?area=staff',pretendToBeVisual:true,runScripts:'outside-only'}),w=dom.window,d=w.document;
  Object.defineProperty(w,'innerWidth',{value:width,writable:true});Object.defineProperty(w,'innerHeight',{value:960,writable:true});
  const queries=new Map();w.matchMedia=query=>{
   if(!queries.has(query)){
    const media=new w.EventTarget();
    if(query==='(max-width: 900px)')Object.defineProperty(media,'matches',{get:()=>w.innerWidth<=900});
-   else media.matches=query.includes('color-scheme')&&dark;
+   else media.matches=false;
    queries.set(query,media);
   }
   return queries.get(query);
  };
  if(stored)w.localStorage.setItem('gary-visa-theme',theme);
+ w.Date.prototype.getHours=()=>hour;
  w.eval(init);w.eval(scope);d.documentElement.lang=lang;d.body.dataset.role=role;
  d.getElementById('workspace').hidden=false;for(const view of ['customers','inbox','cms','trash'])d.querySelector(`[data-view=${view}]`).hidden=false;
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
- const controller=mountPortalTheme(d);return {dom,w,d,queries,controller,close(){controller.destroy();dom.window.close();}};
+ const controller=mountPortalTheme(d);return {dom,w,d,queries,controller,wake(next){hour=next;w.dispatchEvent(new w.Event('pageshow'));},close(){controller.destroy();dom.window.close();}};
 }
 function change(h,value){const c=h.d.getElementById('portal-theme');c.value=value;c.dispatchEvent(new h.w.Event('change',{bubbles:true}));}
 
@@ -67,9 +68,9 @@ test('the compact staff header reuses the language switch in Preferences and res
 
 test('staff bootstrap resolves the website preference before styles and portal host has an accessible localized control',()=>{
  assert.ok(html.indexOf('appearance-init.js')<html.indexOf('rel="stylesheet"'));assert.ok(html.indexOf('portal-theme-init.js')<html.indexOf('rel="stylesheet"'));
- for(const lang of ['en','vi'])for(const theme of ['light','dark','system'])for(const dark of [false,true]){
-  const h=harness({theme,dark,lang});try{
-   const expected=theme==='system'?(dark?'dark':'light'):theme;
+ for(const lang of ['en','vi'])for(const theme of ['light','dark','automatic'])for(const hour of [12,22]){
+  const h=harness({theme,hour,lang});try{
+   const expected=theme==='automatic'?(hour===22?'dark':'light'):theme;
    assert.equal(h.d.documentElement.dataset.visaTheme,expected);assert.equal(h.d.documentElement.dataset.visaStaffTheme,expected);assert.equal(h.d.documentElement.dataset.visaPortal,'staff');assert.equal(h.d.documentElement.style.colorScheme,expected);
    assert.equal(h.d.getElementById('portal-theme').value,theme);assert.equal(h.d.querySelector('.portal-appearance').hidden,false);
    assert.equal(h.d.getElementById('portal-context').textContent,lang==='vi'?'Không gian nhân viên':'Staff Workspace');
@@ -80,15 +81,17 @@ test('staff bootstrap resolves the website preference before styles and portal h
  }
 });
 
-test('Light/Dark/System switching, OS updates, cross-tab changes and reload share one persisted public preference',()=>{
- const h=harness({dark:true,stored:false});let saved;try{
-  assert.equal(h.w.garyVisaPreferences.theme,'system');const media=h.queries.get('(prefers-color-scheme: dark)');media.matches=false;media.dispatchEvent(new h.w.Event('change'));assert.equal(h.d.documentElement.dataset.visaTheme,'light');
+test('Automatic, clock updates, cross-tab changes and reload share one persisted preference',()=>{
+ const h=harness({hour:22,stored:false});let saved;try{
+  assert.equal(h.w.garyVisaPreferences.theme,'automatic');
+  assert.equal(h.d.documentElement.dataset.visaTheme,'dark');
+  h.wake(6);assert.equal(h.d.documentElement.dataset.visaTheme,'light');
   change(h,'dark');assert.equal(h.w.localStorage.getItem('gary-visa-theme'),'dark');assert.equal(h.d.documentElement.dataset.visaTheme,'dark');
-  media.dispatchEvent(new h.w.Event('change'));assert.equal(h.d.documentElement.dataset.visaTheme,'dark','explicit preference wins over system');
+  h.wake(12);assert.equal(h.d.documentElement.dataset.visaTheme,'dark','explicit preference wins over the clock');
   h.w.localStorage.setItem('gary-visa-theme','light');h.w.dispatchEvent(new h.w.StorageEvent('storage',{key:'gary-visa-theme'}));assert.equal(h.d.documentElement.dataset.visaStaffTheme,'light');assert.equal(h.d.getElementById('portal-theme').value,'light');
-  change(h,'system');media.matches=true;media.dispatchEvent(new h.w.Event('change'));assert.equal(h.d.documentElement.dataset.visaStaffTheme,'dark');saved=h.w.localStorage.getItem('gary-visa-theme');
+  change(h,'automatic');h.wake(18);assert.equal(h.d.documentElement.dataset.visaStaffTheme,'dark');saved=h.w.localStorage.getItem('gary-visa-theme');
  }finally{h.close();}
- const reload=harness({theme:saved,dark:true});try{assert.equal(reload.d.getElementById('portal-theme').value,'system');assert.equal(reload.d.documentElement.dataset.visaTheme,'dark');}finally{reload.close();}
+ const reload=harness({theme:saved,hour:22});try{assert.equal(reload.d.getElementById('portal-theme').value,'automatic');assert.equal(reload.d.documentElement.dataset.visaTheme,'dark');}finally{reload.close();}
 });
 
 test('every staff route and expanded/collapsed/mobile navigation share theme without replacing content, editors, errors or selected files',async()=>{
@@ -96,7 +99,7 @@ test('every staff route and expanded/collapsed/mobile navigation share theme wit
   const h=harness({width});try{
    const sidebar=mountStaffSidebar(h.d),editors=mountPortalEditors(h.d),dialog=h.d.getElementById('request-dialog'),form=h.d.getElementById('request-form'),title=h.d.getElementById('request-subject'),file=h.d.getElementById('document-file');
    const selected=new h.w.File(['demo'],'document.pdf',{type:'application/pdf'});Object.defineProperty(file,'files',{value:[selected]});title.value='Unsaved case title';h.d.getElementById('request-notice').textContent='Existing validation message';dialog.showModal();dialog.querySelector('[data-gw-toggle]').click();const style=dialog.getAttribute('style');
-   for(const route of ['applications','customers','inbox','cms','trash','profile'])for(const theme of ['light','dark','system']){
+   for(const route of ['applications','customers','inbox','cms','trash','profile'])for(const theme of ['light','dark','automatic']){
     h.d.querySelectorAll('.workspace-content>section').forEach(section=>section.hidden=section.id!==route+'-view');const node=h.d.getElementById(route+'-view');change(h,theme);
     assert.equal(h.d.getElementById(route+'-view'),node);assert.equal(h.d.getElementById('request-form'),form);assert.equal(title.value,'Unsaved case title');assert.equal(file.files[0],selected);assert.equal(h.d.getElementById('request-notice').textContent,'Existing validation message');assert.equal(dialog.getAttribute('style'),style);assert.equal(dialog.open,true);
    }
@@ -119,7 +122,7 @@ test('customer appearance and access remain separate from the staff presentation
  }finally{h.close();}
 });
 
-test('a signed-in customer profile can use Light, Dark and System while keeping its photo controls',async()=>{
+test('a signed-in customer profile can use Light, Dark and Automatic while keeping its photo controls',async()=>{
  const h=harness({theme:'dark',role:'customer'});try{
   const input=h.d.getElementById('profile-avatar-file');
   h.d.body.dataset.visaView='profile';await settle();
@@ -128,7 +131,7 @@ test('a signed-in customer profile can use Light, Dark and System while keeping 
   assert.equal(h.d.querySelector('.portal-appearance').hidden,false);
   assert.equal(h.d.documentElement.style.colorScheme,'dark');
   change(h,'light');assert.equal(h.d.documentElement.style.colorScheme,'light');
-  change(h,'system');assert.equal(h.d.getElementById('portal-theme').value,'system');
+  change(h,'automatic');assert.equal(h.d.getElementById('portal-theme').value,'automatic');
   assert.equal(h.d.getElementById('profile-avatar-file'),input);
   h.d.body.dataset.visaView='applications';await settle();
   assert.equal(h.d.documentElement.hasAttribute('data-visa-profile'),false);
@@ -150,8 +153,8 @@ test('semantic palette gives AA text/status contrast and visible form borders ac
  const sidebar=await readFile(new URL('../dist/staff-sidebar.css',import.meta.url),'utf8');assert.match(sidebar,/--visa-nav-bg:var\(--vp-surface/);assert.doesNotMatch(sidebar,/prefers-color-scheme/);assert.match(css,/scrollbar-color:var\(--vp-scrollbar/);assert.match(css,/\.gary-apps-menu/);assert.match(css,/dialog::backdrop/);
 });
 
-test('portal theme Squish Switch follows the shared preference and system changes', () => {
-  const h = harness({theme: 'system', dark: true});
+test('portal theme Squish Switch follows the shared preference and clock changes', () => {
+  const h = harness({theme: 'system', hour: 22});
   const switches = mountSquishSwitches(h.d);
   try {
     h.d.querySelector('[data-portal-preferences]').click();
@@ -160,24 +163,22 @@ test('portal theme Squish Switch follows the shared preference and system change
     assert.equal(h.d.getElementById('portal-preferences-panel').hidden, false);
     assert.equal(select.getAttribute('aria-hidden'), 'true');
     assert.equal(h.d.querySelectorAll('[data-squish-key="visa-portal-theme"] [role=radiogroup]').length, 1);
-    assert.equal(theme.dataset.choice, 'system');
+    assert.equal(theme.dataset.choice, 'automatic');
     assert.equal(theme.dataset.resolved, 'dark');
-    assert.equal(theme.style.getPropertyValue('--ss-position'), String(2/3));
+    assert.equal(theme.style.getPropertyValue('--ss-position'), '1');
     theme.dispatchEvent(new h.w.KeyboardEvent('keydown', {key: 'Home', bubbles: true, cancelable: true}));
     assert.equal(select.value, 'light');
     assert.equal(h.w.localStorage.getItem('gary-visa-theme'), 'light');
     assert.equal(h.d.documentElement.dataset.visaTheme, 'light');
-    const media = h.queries.get('(prefers-color-scheme: dark)');
-    media.matches = false;
-    media.dispatchEvent(new h.w.Event('change'));
+    h.wake(12);
     assert.equal(theme.dataset.choice, 'light');
-    change(h, 'system');
-    assert.equal(theme.dataset.choice, 'system');
+    change(h, 'automatic');
+    assert.equal(theme.dataset.choice, 'automatic');
     assert.equal(theme.dataset.resolved, 'light');
-    assert.equal(theme.getAttribute('aria-label'), 'Appearance, System, currently light');
+    assert.equal(theme.getAttribute('aria-label'), 'Appearance, Automatic, currently light');
     h.d.documentElement.lang = 'vi';
     h.d.dispatchEvent(new h.w.Event('gary:language'));
-    assert.equal(theme.querySelector('[role=radio][aria-checked=true]').textContent, 'Hệ thống');
+    assert.equal(theme.querySelector('[role=radio][aria-checked=true]').textContent, 'Tự động');
     theme.dispatchEvent(new h.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
     assert.equal(h.d.getElementById('portal-preferences-panel').hidden,true);
     assert.equal(h.d.activeElement,h.d.querySelector('[data-portal-preferences]'));

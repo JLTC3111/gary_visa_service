@@ -23,7 +23,7 @@ if(!route){
   for(const link of document.querySelectorAll('[data-article-lang]'))link.addEventListener('click',()=>{
     try{localStorage.setItem('gary-language',link.dataset.articleLang);}catch{/* Optional preference. */}
   });
-  const updateTheme=()=>{theme.value=window.garyVisaPreferences?.theme||'system';};
+  const updateTheme=()=>{theme.value=window.garyVisaPreferences?.theme||'automatic';};
   theme.addEventListener('change',()=>window.setGaryVisaTheme?.(theme.value));
   document.addEventListener('gary:visual-preferences',updateTheme);
   updateTheme();bindArticleFallbacks(main);

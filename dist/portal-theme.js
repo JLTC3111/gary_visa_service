@@ -5,10 +5,9 @@ const words = {
     close: 'Close preferences',
     appearance: 'Appearance',
     language: 'Language',
-    help: 'System follows your device. Automatic follows local time.',
+    help: 'Automatic uses light from 6 AM to 6 PM local time.',
     light: 'Light',
     dark: 'Dark',
-    system: 'System',
     automatic: 'Automatic',
     staff: 'Staff Workspace',
     viewWebsite: 'View website',
@@ -20,10 +19,9 @@ const words = {
     close: 'Đóng tùy chọn',
     appearance: 'Giao diện',
     language: 'Ngôn ngữ',
-    help: 'Hệ thống theo cài đặt thiết bị. Tự động theo giờ địa phương.',
+    help: 'Tự động dùng giao diện sáng từ 6:00 đến 18:00 theo giờ địa phương.',
     light: 'Sáng',
     dark: 'Tối',
-    system: 'Hệ thống',
     automatic: 'Tự động',
     staff: 'Không gian nhân viên',
     viewWebsite: 'Xem trang web',
@@ -125,7 +123,7 @@ export function mountPortalTheme(doc = document) {
       doc.querySelector('[data-portal-appearance-label]').textContent = t.appearance;
       control.setAttribute('aria-label', t.appearance);
       for (const option of control.options) option.textContent = t[option.value];
-      control.value = win.garyVisaPreferences?.theme || 'system';
+      control.value = win.garyVisaPreferences?.theme || 'automatic';
     }
     const meta = doc.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = themed && root.dataset.visaStaffTheme === 'dark' ? '#0D1924' : '#173954';
