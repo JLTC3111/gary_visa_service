@@ -16,6 +16,25 @@ function localized(entry,field,language){
   return String(entry?.[`${field}_${language}`]??'').trim()||String(entry?.[`${field}_${language==='vi'?'en':'vi'}`]??'').trim();
 }
 
+const vietnameseTitleTerms=new Map(['Việt Nam','Hà Nội','Hồ Chí Minh','Đà Nẵng','Gary Agency','Gary Visa Service','APEC','ASEAN','TRC']
+  .map(term=>[term.toLocaleLowerCase('vi'),term]));
+const vietnameseTitleTermPattern=new RegExp(`(?<![\\p{L}\\p{M}])(?:${[...vietnameseTitleTerms.keys()].join('|')})(?![\\p{L}\\p{M}])`,'giu');
+
+function vietnameseHeading(title){
+  const wordPattern=/\p{L}[\p{L}\p{M}\p{N}]*/gu;
+  const words=title.match(wordPattern)||[];
+  const hasSentenceCase=words.some(word=>/^[\p{Ll}\p{M}]+$/u.test(word)&&!/^(?:và|hoặc|tại|ở|cho|của|về|với|để)$/u.test(word));
+  if(hasSentenceCase&&/^\P{L}*\p{Lu}/u.test(title))return title;
+
+  const allCaps=!/\p{Ll}/u.test(title);
+  const display=hasSentenceCase?title:title.replace(wordPattern,word=>{
+    if(/\d/u.test(word)||(!allCaps&&(/^[A-Z]{2,}$/u.test(word)||/\p{Ll}\p{Lu}/u.test(word))))return word;
+    return word.toLocaleLowerCase('vi');
+  }).replace(vietnameseTitleTermPattern,word=>vietnameseTitleTerms.get(word.toLocaleLowerCase('vi')));
+  return display.replace(/(^|[.!?]\s+)([^\p{L}]*)(\p{Ll})(?=[\p{Ll}\p{M}]*(?![\p{L}\p{M}]))/gu,
+    (_,start,prefix,letter)=>start+prefix+letter.toLocaleUpperCase('vi'));
+}
+
 export function validArticleSlug(slug){return typeof slug==='string'&&slug.length<=180&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);}
 export function articleFilters({q='',category='',page=1}={}){
   const number=Number(page);
@@ -181,7 +200,8 @@ export function articleView({entries=[],total=null,language='en',slug=null,state
   const entry=state==='ready'&&slug!==null?rows.find(item=>item.slug===slug):null;
   const missing=state==='ready'&&slug!==null&&!entry;
   const title=entry?localized(entry,'title',language):missing?t('Article unavailable','Bài viết không khả dụng'):name;
-  let content=`${slug===null?'':`<a class="service-link cms-article-back" href="${articlePath(language)}">${t('All news &amp; guides','Tất cả tin tức &amp; hướng dẫn')}</a>`}<h1>${escape(title)}</h1>`;
+  let content=slug===null?'':`<a class="cms-article-back" href="${articlePath(language)}">${t('Back to news &amp; guides','Quay lại tin tức và hướng dẫn')}</a>`;
+  if(!entry)content+=`<h1>${escape(title)}</h1>`;
   if(slug===null)content+=filterForm(language,filters);
   if(state==='loading'||state==='error'||missing){
     const status=missing?t('This article is no longer available.','Bài viết này hiện không còn khả dụng.'):state==='error'
@@ -191,9 +211,20 @@ export function articleView({entries=[],total=null,language='en',slug=null,state
     content+=`<div class="cms-news-empty${state==='loading'?' lattice-surface':''}">${state==='loading'?'<div class="lattice-slot" data-lattice="navigation" data-reserve></div>':''}<p role="status">${status}</p>${retry}</div>`;
   }else if(entry){
     const cover=coverFor(entry,language,origin,false),summary=localized(entry,'summary',language),source=articleReference(entry.data?.source_url);
-    const figure=cover.src?`<figure>${image(cover,false)}${cover.caption?`<figcaption>${escape(cover.caption)}</figcaption>`:''}</figure>`:'';
+    const figure=cover.src?`<figure class="cms-article-cover">${image(cover,false)}${cover.caption?`<figcaption>${escape(cover.caption)}</figcaption>`:''}</figure>`:'';
+    const heading=language==='vi'&&String(entry.title_vi??'').trim()?vietnameseHeading(title):title;
+    const category=articleCategories[categoryFor(entry)][language];
     const paragraphs=localized(entry,'body',language).split(/\n\s*\n/u).map(text=>text.trim()).filter(Boolean);
-    content+=`<article class="cms-article-body"><div class="cms-news-meta">${escape(articleCategories[categoryFor(entry)][language])} · ${dateLabel(entry,language)}</div>${figure}${summary&&summary!==paragraphs[0]?`<p class="cms-article-summary">${escape(summary)}</p>`:''}${paragraphs.map(p=>`<p>${escape(p)}</p>`).join('')}${source?`<a href="${escape(source)}" target="_blank" rel="noopener noreferrer">${t('Reference source','Nguồn tham khảo')}</a>`:''}</article>`;
+    content+=`<article class="cms-article-body" aria-labelledby="cms-article-title">
+      <header class="cms-article-heading">
+        <div class="cms-article-meta"><span>${escape(category)}</span>${dateLabel(entry,language)}</div>
+        <h1 id="cms-article-title">${escape(heading)}</h1>
+      </header>
+      ${figure}
+      ${summary&&summary!==paragraphs[0]?`<p class="cms-article-summary">${escape(summary)}</p>`:''}
+      ${paragraphs.map(p=>`<p>${escape(p)}</p>`).join('')}
+      ${source?`<a href="${escape(source)}" target="_blank" rel="noopener noreferrer">${t('Reference source','Nguồn tham khảo')}</a>`:''}
+    </article>`;
   }else{
     // The production query provides a page and a count. Raw snapshots remain
     // useful to tests and legacy clients that render the same view locally.
@@ -230,7 +261,7 @@ export function renderArticleDocument(shell,options){
   return shell.replace('<html lang="en">',`<html lang="${language}">`)
     .replace(/<!-- news head -->[\s\S]*?<!-- end news head -->/,()=>`<!-- news head -->${seoMarkup(view)}<!-- end news head -->`)
     .replace(/<!-- news content -->[\s\S]*?<!-- end news content -->/,()=>`<!-- news content -->${view.content}<!-- end news content -->`)
-    .replace('data-news-initial="static"','data-news-initial="server"')
+    .replace('data-news-initial="static"',`data-news-initial="server"${slug===null?'':' data-news-detail'}`)
     .replace('id="article-home" href="/"',`id="article-home" href="/?lang=${language}"`)
     .replace('/en/news" data-article-lang="en"',`${escape(articlePath('en',slug,filters))}" data-article-lang="en"${language==='en'?' aria-current="true"':''}`)
     .replace('/vi/news" data-article-lang="vi"',`${escape(articlePath('vi',slug,filters))}" data-article-lang="vi"${language==='vi'?' aria-current="true"':''}`)
@@ -244,6 +275,7 @@ export function renderArticleDocument(shell,options){
 export function renderArticlePage(doc,options){
   const view=articleView({...options,origin:options?.origin??doc.location.origin});
   const main=doc.getElementById('article-content');
+  main.toggleAttribute('data-news-detail',view.slug!==null);
   main.innerHTML=view.content;main.setAttribute('aria-busy',String(view.state==='loading'));
   mountArticleLattice(main,view.state);
   for(const node of doc.head.querySelectorAll('title,meta[name=description],meta[name=robots],meta[property^="og:"],meta[name^="twitter:"],link[rel=canonical],link[hreflang],script[type="application/ld+json"]'))node.remove();

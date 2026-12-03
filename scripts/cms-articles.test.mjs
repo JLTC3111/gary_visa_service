@@ -86,6 +86,42 @@ test('archive and detail render localized fallback copy, safe paragraphs and per
   }finally{dom.window.close();}
 });
 
+test('detail headings use Vietnamese sentence case while preserving the published metadata',async()=>{
+  const shell=await html('articles.html');
+  const entry=record('guide','2026-01-05T00:00Z',{
+    title_vi:'Hồ Sơ Xin TRC Cho Người Lao Động Tại Việt Nam',body_vi:'Nội dung gốc.',
+    data:{category:'residence',image_url:'/assets/approved.webp',image_caption_vi:'Ảnh minh họa.'}
+  });
+  const options={entries:[entry],slug:entry.slug,language:'vi'};
+  const dom=new JSDOM(renderArticleDocument(shell,options),{url:`${newsOrigin}/vi/news/guide`});
+  const {document:doc}=dom.window;
+  try{
+    const main=doc.getElementById('article-content');
+    assert.ok(main.hasAttribute('data-news-detail'));
+    assert.equal(main.querySelector('.cms-article-back').getAttribute('href'),'/vi/news');
+    assert.equal(main.querySelector('.cms-article-meta span').textContent,'Cư trú');
+    assert.equal(main.querySelector('time').dateTime,'2026-01-05T00:00:00.000Z');
+    assert.equal(main.querySelector('.cms-article-meta').nextElementSibling,main.querySelector('h1'));
+    assert.equal(main.querySelector('h1').textContent,'Hồ sơ xin TRC cho người lao động tại Việt Nam');
+    assert.equal(main.querySelector('.cms-article-body p:last-of-type').textContent,entry.body_vi);
+    assert.equal(main.querySelector('figcaption').textContent,entry.data.image_caption_vi);
+    assert.equal(JSON.parse(doc.querySelector('script[type="application/ld+json"]').textContent).headline,entry.title_vi);
+    assert.equal(doc.title,`${entry.title_vi} | Gary Agency`);
+
+    for(const [title,expected] of [
+      ['THƯ CHẤP THUẬN NHẬP CẢNH VIỆT NAM','Thư chấp thuận nhập cảnh Việt Nam'],
+      ['Nga miễn thị thực cho công dân Việt Nam','Nga miễn thị thực cho công dân Việt Nam'],
+      ['',entry.title_en]
+    ]){
+      renderArticlePage(doc,{...options,entries:[{...entry,title_vi:title}]});
+      assert.equal(main.querySelector('h1').textContent,expected);
+    }
+    renderArticlePage(doc,{entries:[entry],language:'vi'});
+    assert.equal(main.hasAttribute('data-news-detail'),false);
+    assert.equal(main.querySelector('.cms-news-card h2').textContent,entry.title_vi);
+  }finally{dom.window.close();}
+});
+
 test('direct article pages trust server-rendered HTML on load and recheck publication on refocus',async()=>{
   const guide = record('guide','2026-01-05T00:00Z');
   const dom=new JSDOM(renderArticleDocument(await html('articles.html'),{entries:[guide],slug:'guide'}),{
