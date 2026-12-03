@@ -1,11 +1,20 @@
 // Security: use the reviewed, locally shipped menu; never execute a remote Home release.
-import { enhanceGaryApps } from './gary-apps-brand.js';
+import { createGaryBrandIcon, enhanceGaryApps, garyAppBrands } from './gary-apps-brand.js';
 
 const currentApp = 'visa';
 const apps = [
-  { id: 'home', url: 'https://garyhome.vn/', host: 'garyhome.vn', icon: 'house', short: 'homeShort' },
-  { id: 'jobs', url: 'https://jobs.garyhome.vn/', host: 'jobs.garyhome.vn', icon: 'briefcase', short: 'jobsShort' },
-  { id: 'visa', url: 'https://visa.garyhome.vn/', host: 'visa.garyhome.vn', icon: 'plane', short: 'visaShort' }
+  { id: 'home', name: 'Gary Home', url: 'https://garyhome.vn/', host: 'garyhome.vn', icon: 'house', short: 'homeShort',
+    services: [['homes', '/homes'], ['viewing', '/contact'], ['introduceProperty', '/landlords']] },
+  { id: 'jobs', name: 'Gary Teaching Jobs', url: 'https://jobs.garyhome.vn/', host: 'jobs.garyhome.vn', icon: 'briefcase', short: 'jobsShort',
+    services: [['teachingJobs', '/#opportunities'], ['localLife', '/#life'], ['recruitment', '/#contact']] },
+  { id: 'visa', name: 'Gary Visa Service', url: 'https://visa.garyhome.vn/', host: 'visa.garyhome.vn', icon: 'plane', short: 'visaShort',
+    services: [['visas', '/#services'], ['workPermits', '/#services'], ['translations', '/#services']] }
+];
+const goals = [
+  { app: 'home', path: '/homes', label: 'findHome' },
+  { app: 'jobs', path: '/#opportunities', label: 'findJob' },
+  { app: 'visa', path: '/#services', label: 'findVisa' },
+  { app: 'jobs', path: '/#life', label: 'exploreVietnam', icon: 'compass' }
 ];
 const copy = {
   explore: ['Explore Gary apps and services', 'Khám phá các trang và dịch vụ Gary'],
@@ -22,7 +31,34 @@ const copy = {
   visaShort: ['Visas, work permits & document support', 'Visa, giấy phép lao động & hỗ trợ hồ sơ'],
   travel: ['Travel & life in Vietnam', 'Du lịch & cuộc sống tại Việt Nam'],
   all: ['See all services', 'Xem tất cả dịch vụ'],
-  newTab: [' (opens in a new tab)', ' (mở trong thẻ mới)']
+  newTab: [' (opens in a new tab)', ' (mở trong thẻ mới)'],
+  network: ['THE GARY NETWORK', 'HỆ THỐNG DỊCH VỤ GARY'],
+  directoryTitle: ['Your next chapter.\nA little support for every step.', 'Chương mới của bạn.\nĐồng hành trên từng bước đi.'],
+  directoryIntro: ['A home, a teaching role, a visa or a new place to explore. Choose the Gary site that fits your plans.', 'Tìm nhà, công việc giảng dạy, hỗ trợ visa hay một nơi để khám phá. Chọn trang Gary phù hợp với kế hoạch của bạn.'],
+  directoryNav: ['What would you like to do?', 'Bạn muốn tìm dịch vụ gì?'],
+  findHome: ['Find a home', 'Tìm nhà'],
+  findJob: ['Find a job', 'Tìm việc làm'],
+  findVisa: ['Obtain a visa', 'Hỗ trợ xin visa'],
+  exploreVietnam: ['Explore Vietnam', 'Du lịch Việt Nam'],
+  homeHeadline: ['Find a place to call home.', 'Tìm nơi để gọi là nhà.'],
+  jobsHeadline: ['Find your next teaching role.', 'Tìm công việc giảng dạy tiếp theo.'],
+  visaHeadline: ['Get support for your next step.', 'Được hỗ trợ cho bước tiếp theo.'],
+  homeDescription: ['Explore serviced apartments and rentals in Hanoi. Save your shortlist and arrange a viewing with the team.', 'Khám phá căn hộ dịch vụ và nhà cho thuê tại Hà Nội. Lưu danh sách yêu thích và sắp xếp lịch xem cùng đội ngũ.'],
+  jobsDescription: ['Discover English-teaching opportunities across Vietnam, connect with the recruitment team and explore life beyond the classroom.', 'Khám phá cơ hội giảng dạy tiếng Anh khắp Việt Nam, kết nối đội ngũ tuyển dụng và tìm hiểu cuộc sống ngoài lớp học.'],
+  visaDescription: ['Find guidance on visas, work permits, residence cards and supporting documents for your plans in Vietnam.', 'Tìm sự hỗ trợ về visa, giấy phép lao động, thẻ tạm trú và hồ sơ cần thiết cho kế hoạch tại Việt Nam.'],
+  homeSector: [garyAppBrands.home.sector.en, garyAppBrands.home.sector.vi],
+  jobsSector: [garyAppBrands.jobs.sector.en, garyAppBrands.jobs.sector.vi],
+  visaSector: [garyAppBrands.visa.sector.en, garyAppBrands.visa.sector.vi],
+  homes: ['Browse rental homes', 'Tìm nhà cho thuê'],
+  viewing: ['Arrange a viewing', 'Sắp xếp lịch xem nhà'],
+  introduceProperty: ['Introduce your property', 'Giới thiệu bất động sản'],
+  teachingJobs: ['Explore teaching jobs', 'Khám phá việc làm giảng dạy'],
+  localLife: ['Travel & local life', 'Du lịch & cuộc sống địa phương'],
+  recruitment: ['Contact the recruitment team', 'Liên hệ đội ngũ tuyển dụng'],
+  visas: ['Visa & e-visa support', 'Hỗ trợ visa & thị thực điện tử'],
+  workPermits: ['Work permits & residence cards', 'Giấy phép lao động & thẻ tạm trú'],
+  translations: ['Documents & translation', 'Hồ sơ & dịch thuật'],
+  visit: ['Explore', 'Khám phá']
 };
 const glyphs = {
   grid: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
@@ -35,6 +71,7 @@ const glyphs = {
   right: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>'
 };
 const svgNamespace = 'http://www.w3.org/2000/svg';
+const directoryLinks = [];
 let serial = 0;
 
 function icon(name, size, className) {
@@ -74,6 +111,76 @@ function appLink(appId, path = '/') {
     anchor.append(note);
   }
   return anchor;
+}
+
+function directoryHref(appId, path, locale) {
+  if (appId === currentApp) return path === '/' ? '#main' : path.startsWith('/#') ? path.slice(1) : path;
+
+  const target = new URL(appHref(appId, path));
+  if (appId === 'home') target.pathname = `/${locale}${target.pathname === '/' ? '' : target.pathname}`;
+  if (appId === 'jobs') target.searchParams.set('lang', locale);
+  return target.href;
+}
+
+function directoryLink(appId, path, ...children) {
+  const link = appLink(appId, path);
+  link.prepend(...children, icon(appId === currentApp ? 'right' : 'upRight', 15, 'gary-app-direction'));
+  directoryLinks.push({link, appId, path});
+  return link;
+}
+
+function element(tag, className, ...children) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.append(...children);
+  return node;
+}
+
+function brandIcon(appId, size) {
+  const mark = createGaryBrandIcon(document, appId, size);
+  mark.dataset.garyBrandMark = appId;
+  return mark;
+}
+
+function renderDirectory() {
+  const eyebrow = element('span', 'gary-apps-eyebrow', icon('grid', 15), text('network'));
+  const title = text('directoryTitle', 'h2');
+  title.id = 'gary-services-title';
+  const heading = element('header', 'gary-apps-heading', element('div', '', eyebrow, title), text('directoryIntro', 'p'));
+
+  const shortcuts = element('nav', 'gary-apps-goals', ...goals.map(goal => {
+    const mark = goal.icon ? icon(goal.icon, 18) : brandIcon(goal.app, 20);
+    const link = directoryLink(goal.app, goal.path, mark, text(goal.label));
+    link.className = `gary-app-${goal.app}`;
+    return link;
+  }));
+  shortcuts.dataset.garyAria = 'directoryNav';
+
+  const cards = element('div', 'gary-apps-grid', ...apps.map(app => {
+    const current = app.id === currentApp;
+    const badge = current ? text('thisSite') : element('span', 'gary-app-menu-host', app.host);
+    if (current) badge.className = 'gary-app-current';
+    const sector = text(`${app.id}Sector`);
+    sector.className = 'gary-app-sector';
+    const identity = element('div', 'gary-app-card-identity', sector, element('h3', 'gary-app-name', app.name), badge);
+    const top = element('div', 'gary-app-card-top', element('span', 'gary-app-mark', brandIcon(app.id)), identity);
+    const headline = text(`${app.id}Headline`, 'p');
+    headline.className = 'gary-app-headline';
+    const description = text(`${app.id}Description`, 'p');
+    description.className = 'gary-app-description';
+    const services = element('ul', '', ...app.services.map(([label, path]) => element('li', '', directoryLink(app.id, path, text(label)))));
+    const visit = directoryLink(app.id, '/', element('span', '', text('visit'), ` ${app.name}`));
+    visit.className = 'gary-app-visit';
+    if (current) visit.setAttribute('aria-current', 'true');
+    const card = element('article', `gary-app-card gary-app-${app.id}`, top, headline, description, services, visit);
+    card.dataset.current = String(current);
+    return card;
+  }));
+
+  const directory = element('section', 'gary-apps-directory container', heading, shortcuts, cards);
+  directory.id = 'gary-services';
+  directory.setAttribute('aria-labelledby', title.id);
+  return directory;
 }
 
 function render(variant) {
@@ -189,7 +296,8 @@ function bind(menu) {
 }
 
 function applyCopy() {
-  const index = document.documentElement.lang === 'vi' ? 1 : 0;
+  const locale = language();
+  const index = locale === 'vi' ? 1 : 0;
   for (const node of document.querySelectorAll('[data-gary]')) {
     const value = copy[node.dataset.gary];
     if (value) node.textContent = value[index];
@@ -198,12 +306,17 @@ function applyCopy() {
     const value = copy[node.dataset.garyAria];
     if (value) node.setAttribute('aria-label', value[index]);
   }
+  for (const {link, appId, path} of directoryLinks) link.setAttribute('href', directoryHref(appId, path, locale));
 }
 
 const branding = [];
 const language = () => document.documentElement.lang === 'vi' ? 'vi' : 'en';
 for (const slot of [...document.querySelectorAll('[data-gary-apps]')]) {
   const variant = slot.getAttribute('data-gary-apps');
+  if (variant === 'directory') {
+    slot.append(renderDirectory());
+    continue;
+  }
   const menu = render(variant);
   slot.append(menu);
   branding.push(enhanceGaryApps(slot, language));
