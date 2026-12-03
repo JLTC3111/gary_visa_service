@@ -54,6 +54,8 @@
 :is(.gary-apps-menu)::details-content {
   transition: content-visibility var(--gary-motion-close) allow-discrete;
 }
+/* The links need to accept focus as soon as the menu opens. */
+.gary-apps-menu[open]::details-content { transition-duration: 0ms; }
 
 :is(.faq-list details, .gary-cms details, #staff-live-details, .chat-contact-details)::details-content {
   opacity: 0;

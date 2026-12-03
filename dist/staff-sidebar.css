@@ -50,9 +50,10 @@
   .visa-mobile-nav-trigger:not([hidden]){
     display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;
     color:var(--vp-text,#173954);background:var(--vp-surface,#fff);
-    border:1px solid var(--vp-line,#a3b7be);border-radius:7px;cursor:pointer
+    border:1px solid var(--vp-line,#a3b7be);border-radius:7px;cursor:pointer;
+    transition:background-color var(--gary-motion-close,180ms) ease,border-color var(--gary-motion-close,180ms) ease
   }
-  .visa-mobile-nav-trigger:hover{background:var(--vp-hover,#e6eff2)}
+  .visa-mobile-nav-trigger:is(:hover,:active,[aria-expanded=true]){background:var(--vp-hover,#e6eff2)}
   #workspace.visa-staff-workspace{grid-template-columns:minmax(0,1fr)}
   .visa-mobile-nav-drawer{
     --drawer-time:var(--gary-motion-close,180ms);--drawer-ease:var(--gary-motion-in,ease-in);

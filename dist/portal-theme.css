@@ -177,7 +177,7 @@ html[data-visa-portal=staff] .portal-header .gary-apps-menu-panel{width:min(27.5
 }
 @media(max-width:900px){
   html[data-visa-portal=staff] .portal-body .portal-header{
-    --staff-header-gutter:clamp(8px,2.2vw,16px);--staff-header-icon-size:40px;
+    --staff-header-gutter:clamp(8px,2.2vw,16px);--staff-header-icon-size:44px;
     min-height:56px;gap:4px;
   }
   html[data-visa-portal=staff] .portal-body .portal-header-brand{gap:4px}
@@ -186,5 +186,19 @@ html[data-visa-portal=staff] .portal-header .gary-apps-menu-panel{width:min(27.5
   html[data-visa-portal=staff] .portal-header :is(.portal-context, .portal-home, .portal-header-right > [data-squish-key="visa-portal-language"]){display:none}
   html[data-visa-portal=staff] .portal-header .gary-apps-menu > summary{width:var(--staff-header-icon-size);padding:0}
   html[data-visa-portal=staff] .portal-header .gary-apps-menu > summary > :is(span, .gary-apps-chevron){display:none}
+  html[data-visa-portal=staff] .portal-body[data-role=staff] .portal-header .wordmark{
+    align-items:center;min-height:44px;padding-block:0;font-size:clamp(1.375rem,6.5vw,1.875rem);
+  }
+  html[data-visa-portal=staff] .portal-body[data-role=staff] .portal-header .wordmark-label{
+    margin-inline-start:.65em;font-size:.3em;letter-spacing:.14em;
+  }
+  .portal-preferences-language-controls{display:grid;align-items:start;width:100%;min-width:0}
+  .portal-preferences-language-controls > *{grid-area:1 / 1}
+  .portal-preferences-language-controls > [data-squish-key]{justify-self:start;z-index:1}
+  .portal-preferences-language-controls > [data-gary-apps=header] .gary-apps-menu{display:block;width:100%}
+  .portal-preferences-language-controls .gary-apps-menu > summary{margin-inline-start:auto}
+  html[data-visa-portal=staff] .portal-preferences-language-controls .gary-apps-menu-panel{
+    position:static;inset:auto;width:100%;max-height:none;margin-block-start:8px;box-shadow:none;
+  }
 }
 @media(prefers-reduced-motion:reduce){html:is([data-visa-portal=staff],[data-visa-profile]) .portal-body .loading-mark{animation:none}}

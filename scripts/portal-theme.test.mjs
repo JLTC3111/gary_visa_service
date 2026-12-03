@@ -32,10 +32,12 @@ function harness({theme='automatic',hour=12,lang='en',role='staff',width=1440,st
 }
 function change(h,value){const c=h.d.getElementById('portal-theme');c.value=value;c.dispatchEvent(new h.w.Event('change',{bubbles:true}));}
 
-test('the compact staff header reuses the language switch in Preferences and restores it on desktop',()=>{
+test('the compact staff header moves the language and Shared Apps controls into Preferences and restores desktop order',()=>{
  const h=harness({width:320});try{
   const button=h.d.getElementById('portal-language'),panel=h.d.getElementById('portal-preferences-panel');
   const tools=h.d.querySelector('.portal-header-right'),trigger=h.d.getElementById('portal-preferences-trigger');
+  const apps=h.d.querySelector('[data-gary-apps="header"]'),account=h.d.getElementById('staff-account-menu');
+  const menu=h.d.getElementById('visa-mobile-nav-trigger');
   const locales=[];
   const update=mountLanguageSwitch(button,'en',locale=>{
    locales.push(locale);
@@ -45,6 +47,9 @@ test('the compact staff header reuses the language switch in Preferences and res
   });
   assert.equal(button.closest('.portal-preferences-panel'),panel);
   const languageRow=panel.querySelector('.portal-preferences-language');
+  assert.deepEqual([...languageRow.querySelector('.portal-preferences-language-controls').children],[button.parentElement,apps]);
+  assert.deepEqual([...tools.children].slice(0,3),[menu,account,trigger.parentElement]);
+  assert.equal(h.d.querySelector('.visa-mobile-nav-drawer [data-gary-apps]'),null);
   assert.equal(panel.querySelector('.portal-preferences-heading').nextElementSibling,languageRow);
   assert.equal(languageRow.nextElementSibling.tagName,'FIELDSET');
   assert.equal(button.parentElement.parentElement.hidden,false);
@@ -56,10 +61,14 @@ test('the compact staff header reuses the language switch in Preferences and res
   assert.equal(panel.hidden,false);
   h.w.innerWidth=901;h.w.dispatchEvent(new h.w.Event('resize'));
   assert.equal(button.parentElement.parentElement,tools);
+  assert.equal(apps.parentElement,tools);
+  assert.equal(apps.nextElementSibling,trigger.parentElement);
+  assert.equal(account.previousElementSibling,button.parentElement);
   assert.equal(panel.querySelector('.portal-preferences-language').hidden,true);
   assert.equal(h.d.activeElement,button);
   h.w.innerWidth=900;h.w.dispatchEvent(new h.w.Event('resize'));
   assert.equal(button.closest('.portal-preferences-panel'),panel);
+  assert.equal(apps.closest('.portal-preferences-panel'),panel);
   assert.equal(h.d.activeElement,trigger);
   assert.equal(h.d.querySelectorAll('#portal-language').length,1);
   trigger.click();button.click();

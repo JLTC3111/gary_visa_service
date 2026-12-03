@@ -39,6 +39,7 @@ export function mountPortalTheme(doc = document) {
   const panel = doc.getElementById('portal-preferences-panel');
   const closeButton = doc.querySelector('[data-portal-preferences-close]');
   const languageSlot = panel?.querySelector('.portal-preferences-language');
+  const languageControls = languageSlot?.querySelector('.portal-preferences-language-controls');
   const languageButton = doc.getElementById('portal-language');
   const languageSwitch = languageButton?.parentElement;
   const languageHome = languageSwitch?.parentElement;
@@ -46,22 +47,50 @@ export function mountPortalTheme(doc = document) {
   const mobile = win.matchMedia?.('(max-width: 900px)');
   const context = doc.getElementById('portal-context');
   const header = doc.querySelector('.portal-header');
+  const headerActions = header?.querySelector('.portal-header-right');
+  const sharedApps = headerActions?.querySelector(':scope > [data-gary-apps="header"]');
+  const account = doc.getElementById('staff-account-menu');
+  const accountNext = account?.nextElementSibling;
   const website = header?.querySelector('.portal-home');
   const wordmark = header?.querySelector('.wordmark');
   let selectedArea = root.dataset.visaPortal || (new URLSearchParams(win.location.search).get('area') === 'staff' ? 'staff' : 'customer');
   let open = false;
   const copy = () => words[root.lang === 'vi' ? 'vi' : 'en'];
   function placeLanguage(inPreferences) {
-    if (!languageSlot || !languageHome) return;
-    const target = inPreferences ? languageSlot : languageHome;
+    if (!languageControls || !languageHome) return;
+    const target = inPreferences ? languageControls : languageHome;
     if (languageSwitch.parentElement === target) return;
     const focused = doc.activeElement === languageButton;
-    target.insertBefore(languageSwitch, inPreferences ? null : languageNext);
+    target.insertBefore(languageSwitch, inPreferences ? languageControls.firstChild : languageNext);
     languageSlot.hidden = !inPreferences;
     if (focused) (inPreferences && !open ? trigger : languageButton)?.focus({ preventScroll: true });
   }
+  function closeSharedApps() {
+    const menu = sharedApps?.querySelector('.gary-apps-menu[open]');
+    if (!menu) return;
+    menu.open = false;
+    menu.querySelector('summary')?.setAttribute('aria-expanded', 'false');
+  }
+  function placeStaffControls(inPreferences) {
+    if (!headerActions || !languageControls || !group) return;
+    const appsTarget = inPreferences ? languageControls : headerActions;
+    if (sharedApps && sharedApps.parentElement !== appsTarget) {
+      const focused = sharedApps.contains(doc.activeElement);
+      closeSharedApps();
+      appsTarget.insertBefore(sharedApps, inPreferences ? null : group);
+      if (focused) (inPreferences && !open ? trigger : sharedApps.querySelector('summary'))?.focus({ preventScroll: true });
+    }
+    const afterAccount = inPreferences ? group : accountNext;
+    if (account && account.nextElementSibling !== afterAccount) {
+      const focused = account.contains(doc.activeElement) ? doc.activeElement : null;
+      headerActions.insertBefore(account, afterAccount ?? null);
+      focused?.focus({ preventScroll: true });
+    }
+  }
   const layout = () => {
-    placeLanguage(root.dataset.visaPortal === 'staff' && (mobile?.matches ?? win.innerWidth <= 900));
+    const compact = mobile?.matches ?? win.innerWidth <= 900;
+    placeLanguage(root.dataset.visaPortal === 'staff' && compact);
+    placeStaffControls(doc.body.dataset.role === 'staff' && compact);
     const height = header?.getBoundingClientRect().height;
     if (height) root.style.setProperty('--visa-portal-header-height', `${Math.round(height)}px`);
   };
@@ -71,6 +100,7 @@ export function mountPortalTheme(doc = document) {
   const setOpen = (next, restore = false) => {
     if (!panel || !trigger) return;
     open = next;
+    if (!open && sharedApps?.parentElement === languageControls) closeSharedApps();
     panel.hidden = !open;
     panel.inert = !open;
     trigger.setAttribute('aria-expanded', String(open));
@@ -161,6 +191,7 @@ export function mountPortalTheme(doc = document) {
       doc.removeEventListener('focusin', onFocus);
       doc.removeEventListener('keydown', onKey);
       placeLanguage(false);
+      placeStaffControls(false);
       instances.delete(doc);
     }
   };

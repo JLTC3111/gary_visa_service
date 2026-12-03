@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="./action-buttons.css">
   <link rel="stylesheet" href="./feedback/action-feedback.css">
   <link rel="stylesheet" href="./account-menu.css">
+  <script type="module" src="./menu-icon.js"></script>
 </head>
 <body class="portal-body">
   <a class="skip-link" href="#portal-main" data-p="skip">Skip to content</a>
@@ -16,11 +17,13 @@
 
   <header class="portal-header">
     <div class="portal-header-brand">
-      <button id="visa-mobile-nav-trigger" class="visa-mobile-nav-trigger" type="button" aria-label="Open staff navigation" aria-haspopup="dialog" aria-expanded="false" aria-controls="visa-mobile-nav" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
       <a class="wordmark" href="./index.html" aria-label="Gary Agency home">gary<span class="wordmark-dot">.</span><span class="wordmark-label">AGENCY</span></a>
       <p class="portal-context" id="portal-context" hidden>Staff Workspace</p>
     </div>
     <div class="portal-header-right">
+      <button id="visa-mobile-nav-trigger" class="visa-mobile-nav-trigger" type="button" aria-label="Open staff navigation" aria-haspopup="dialog" aria-expanded="false" aria-controls="visa-mobile-nav" hidden>
+        <svg data-menu08 viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 5L20 5M8 19L16 19"/><path d="M18 12L6 12"/></svg>
+      </button>
       <div class="gary-apps-slot" data-gary-apps="header"></div>
       <div class="portal-preferences portal-appearance" hidden>
         <button type="button" class="portal-preferences-trigger" id="portal-preferences-trigger" data-portal-preferences aria-label="Site preferences" aria-haspopup="dialog" aria-controls="portal-preferences-panel" aria-expanded="false">
@@ -33,7 +36,10 @@
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
             </button>
           </div>
-          <div class="portal-preferences-language" hidden><span data-portal-language-label>Language</span></div>
+          <div class="portal-preferences-language" hidden>
+            <span data-portal-language-label>Language</span>
+            <div class="portal-preferences-language-controls"></div>
+          </div>
           <fieldset>
             <legend data-portal-appearance-label>Appearance</legend>
             <div class="portal-preferences-options" data-squish-key="visa-portal-theme" data-squish-mode="theme">

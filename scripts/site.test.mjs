@@ -201,7 +201,7 @@ test('Visa mounts the dashboard Squish Switch and keeps the signed-in view on la
   }finally{dom.window.close();}
  }
 });
-test('Visa staff account menu opens the permitted dashboard and profile from the mobile drawer', async () => {
+test('Visa staff account menu opens the permitted dashboard and profile from the mobile header', async () => {
  const env = await portalEnvironment('staff', 'http://localhost:4173/portal.html?area=staff&view=profile',
   undefined, {member: true, operations: null, cms: 'editor'});
  const {dom, w, doc} = env;
@@ -216,16 +216,15 @@ test('Visa staff account menu opens the permitted dashboard and profile from the
   const dashboard = root.querySelector('[data-account-destination=staffDashboard]');
   const profile = root.querySelector('[data-account-destination=staffProfile]');
   assert.equal(root.hidden, false);
-  assert.equal(root.parentElement,doc.querySelector('.visa-staff-sidebar'));
+  assert.equal(root.parentElement,doc.querySelector('.portal-header-right'));
   assert.ok(trigger.querySelector('.visa-account-avatar'));
   assert.equal(trigger.querySelector('.visa-account-label').textContent,'Alex Customer');
   assert.ok(trigger.querySelector('svg'));
   assert.equal(doc.querySelector('#customer-sidebar-user').hidden,true);
   const administration=doc.querySelector('[data-visa-nav-group=administration]');
   assert.equal(administration.hidden,false);
-  assert.equal(administration.querySelector('[data-view=staff-access]').hidden,true);
+  assert.equal(administration.querySelector('[data-view=staff-access]').hidden,false);
   assert.equal(administration.querySelector('[data-view=profile]').getAttribute('aria-current'),'page');
-  doc.querySelector('#visa-mobile-nav-trigger').click();
   trigger.click();
   assert.equal(profile.getAttribute('aria-current'), 'page');
   dashboard.click();
@@ -234,13 +233,11 @@ test('Visa staff account menu opens the permitted dashboard and profile from the
   assert.equal(doc.querySelector('#news-guides-nav').classList.contains('active'), true);
   assert.equal(doc.querySelector('#visa-mobile-nav').open, false);
   assert.equal(dashboard.getAttribute('aria-current'), 'page');
-  doc.querySelector('#visa-mobile-nav-trigger').click();
   trigger.click();
   profile.click();
   await flush();
   assert.equal(doc.querySelector('#profile-view').hidden, false);
   assert.equal(doc.activeElement, doc.querySelector('#profile-title'));
-  doc.querySelector('#visa-mobile-nav-trigger').click();
   trigger.click();
   root.querySelector('.visa-account-signout').click();
   await flush();
@@ -274,7 +271,9 @@ test('Gary Apps header menu links the three sites in both languages',async()=>{
  assert.equal(menu.querySelector('.gary-app-jobs [data-gary=jobsName]').textContent,'Gary Jobs');
  assert.equal(menu.querySelector('.gary-app-visa [data-gary=visaName]').textContent,'Gary Visa Service');
  assert.equal(menu.querySelector('.gary-app-visa small').textContent,'This site');
- assert.ok(summary.querySelector('svg').childElementCount>0);assert.notEqual(menu.querySelector('nav').id,doc.querySelector('.mobile-app-services nav').id);
+ assert.ok(summary.querySelector('svg').childElementCount>0);
+ assert.equal(doc.querySelector('#mobile-nav [data-gary-apps]'),null);
+ assert.deepEqual([...doc.querySelectorAll('#mobile-nav a')].map(link=>link.getAttribute('href')),['#services','#process','#about','#cms-articles','#faq','#contact']);
  summary.click();await flush();assert.equal(menu.open,true);assert.equal(summary.getAttribute('aria-expanded'),'true');
  menu.dispatchEvent(new w.FocusEvent('focusout',{bubbles:true,relatedTarget:null}));
  assert.equal(menu.open,true,'touch blur without a focus destination must not hide links before their click');
@@ -292,7 +291,6 @@ test('Gary Apps header menu links the three sites in both languages',async()=>{
  assert.equal(menu.querySelector('.gary-app-jobs [data-gary=jobsName]').textContent,'Tìm Việc');
  assert.equal(menu.querySelector('.gary-app-visa [data-gary=visaName]').textContent,'Dịch Vụ Visa');
  assert.equal(menu.querySelector('.gary-app-visa small').textContent,'Trang hiện tại');
- assert.equal(doc.querySelector('.mobile-app-services [data-gary=label]').textContent,'Dịch Vụ Khác');
  summary.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));await flush();
  assert.equal(doc.activeElement,menu.querySelector('.gary-app-home'));
  menu.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
