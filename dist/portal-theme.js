@@ -5,10 +5,10 @@ const words = {
     close: 'Close preferences',
     appearance: 'Appearance',
     language: 'Language',
-    help: 'Automatic uses light from 6 AM to 6 PM local time.',
+    help: 'Auto uses light from 6 AM to 6 PM local time.',
     light: 'Light',
     dark: 'Dark',
-    automatic: 'Automatic',
+    automatic: 'Auto',
     staff: 'Staff Workspace',
     viewWebsite: 'View website',
     backWebsite: 'Back to website',
@@ -75,7 +75,8 @@ export function mountPortalTheme(doc = document) {
     panel.inert = !open;
     trigger.setAttribute('aria-expanded', String(open));
     if (open) {
-      (panel.querySelector('[role=radiogroup], #portal-theme') || closeButton)?.focus?.({ preventScroll: true });
+      const mobileLanguage = languageSlot && !languageSlot.hidden && !languageButton?.disabled ? languageButton : null;
+      (mobileLanguage || panel.querySelector('[role=radiogroup]') || control || closeButton)?.focus?.({ preventScroll: true });
     } else if (restore) trigger.focus({ preventScroll: true });
   };
   const onTrigger = () => setOpen(!open, true);

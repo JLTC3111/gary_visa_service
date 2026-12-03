@@ -78,13 +78,13 @@ html:is([data-visa-portal=staff],[data-visa-profile]) .portal-body .portal-heade
 }
 .portal-preferences-panel{
   position:absolute;right:0;top:calc(100% + 10px);z-index:40;width:min(320px,calc(100vw - 24px));
-  max-height:calc(100dvh - 96px);overflow:auto;overscroll-behavior:contain;padding:16px 18px 18px;
+  max-height:calc(100dvh - 96px);overflow:auto;overscroll-behavior:contain;container:visa-portal-preferences / inline-size;padding:clamp(.75rem,3vw,1.125rem);
   border:1px solid var(--vp-line,var(--line));border-radius:12px;background:var(--vp-surface,var(--white));
   color:var(--vp-text,var(--ink));box-shadow:0 16px 45px var(--vp-shadow-color,#17395422);text-align:left;
 }
 .portal-preferences-panel[hidden]{display:none}
 .portal-preferences-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px}
-.portal-preferences-heading h2{margin:0;font:600 1rem/1.4 var(--font,system-ui,sans-serif);letter-spacing:-.01em}
+.portal-preferences-heading h2{margin:0;font:600 clamp(.9375rem,5.5cqi,1rem)/1.4 var(--font,system-ui,sans-serif);letter-spacing:-.01em}
 .portal-preferences-close{width:34px;height:34px;min-height:34px;color:var(--vp-muted,var(--muted))}
 .portal-preferences-close:hover{background:var(--vp-hover,var(--paper));color:var(--vp-text,var(--ink))}
 .portal-preferences fieldset{min-width:0;margin:0;padding:12px 0 0;border:0}
@@ -98,10 +98,11 @@ html:is([data-visa-portal=staff],[data-visa-profile]) .portal-body .portal-heade
 .portal-preferences [data-squish-mode=theme] > .squish-choice{--ss-width:100%;min-width:0}
 .portal-preferences-help{margin:10px 0 0;color:var(--vp-muted,var(--muted));font-size:.75rem;line-height:1.55}
 .portal-preferences-language:not([hidden]){
-  display:flex;align-items:center;justify-content:space-between;gap:12px;
-  margin-top:12px;padding-top:8px;border-top:1px solid var(--vp-line,var(--line));
+  display:grid;justify-items:start;gap:4px;
+  padding-block-end:10px;border-bottom:1px solid var(--vp-line,var(--line));
   font-size:.8125rem;font-weight:600;
 }
+.portal-preferences-language [data-squish-ready] > .squish-switch{--ss-width:clamp(7rem,48cqi,10rem)}
 .portal-header:has(.portal-preferences-panel:not([hidden])){z-index:40}
 .portal-home{
   display:inline-flex;align-items:center;gap:.35rem;min-height:40px;padding:.35rem .55rem;
@@ -109,6 +110,9 @@ html:is([data-visa-portal=staff],[data-visa-profile]) .portal-body .portal-heade
 }
 .portal-home .icon{width:16px;height:16px;flex:none;transform:scaleX(-1)}
 .portal-home:hover{color:var(--vp-accent,var(--teal));background:var(--vp-hover,var(--paper));border-color:var(--vp-line,var(--line))}
+@media(max-width:900px), (any-pointer:coarse){
+  .portal-preferences-trigger,.portal-preferences-close{min-width:44px;min-height:44px}
+}
 @media(max-width:900px){
   html:is([data-visa-portal=staff],[data-visa-profile]) .portal-body .portal-header{flex-wrap:wrap}
   html:is([data-visa-portal=staff],[data-visa-profile]) .portal-body .portal-header-right{flex-wrap:wrap;gap:.35rem}

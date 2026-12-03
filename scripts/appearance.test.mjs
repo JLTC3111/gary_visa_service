@@ -11,10 +11,14 @@ const controls = await readFile(new URL('../dist/appearance.js', import.meta.url
 const html = await readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
 const css = await readFile(new URL('../dist/public-design.css', import.meta.url), 'utf8');
 const app = await build({ entryPoints: ['dist/app.js'], bundle: true, write: false, format: 'iife', platform: 'browser' });
-function environment({ dark = false, hour = 12, reduce = false, saveData = false, stored = {}, language = false, squish = false } = {}) {
+function environment({ dark = false, hour = 12, reduce = false, saveData = false, stored = {}, language = false, squish = false, mobile = false } = {}) {
   const dom = new JSDOM(html, { url: 'https://visa.garyhome.vn/', runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window, queries = new Map();
-  w.matchMedia = query => { if (!queries.has(query)) queries.set(query, { matches: query.includes('color-scheme') ? dark : reduce, listeners: [], addEventListener(_, fn) { this.listeners.push(fn); } }); return queries.get(query); };
+  w.matchMedia = query => {
+    const matches = query === '(max-width: 760px)' ? mobile : query.includes('color-scheme') ? dark : reduce;
+    if (!queries.has(query)) queries.set(query, { matches, listeners: [], addEventListener(_, fn) { this.listeners.push(fn); } });
+    return queries.get(query);
+  };
   w.HTMLElement.prototype.scrollIntoView = function () {};
   w.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   w.HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new w.Event('close')); };
@@ -32,12 +36,40 @@ function status(h, value) { h.w.dispatchEvent(new h.w.CustomEvent('gary:visual-s
 function key(h, node, value, options = {}) { return node.dispatchEvent(new h.w.KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true, ...options })); }
 function storedValues(h) { return Object.fromEntries(['gary-language', 'gary-visa-theme', 'gary-visa-effects'].map(name => [name, h.w.localStorage.getItem(name)])); }
 
+test('mobile preferences put Language then Appearance below the heading and retain focus across resize', () => {
+  const h = environment({ mobile: true, squish: true });
+  try {
+    const row = h.panel.querySelector('.preferences-language-row');
+    const language = row.querySelector('[role=switch]');
+    const appearance = h.panel.querySelector('[data-preferences-appearance]').parentElement;
+    const effects = h.panel.querySelector('[data-preferences-switches]').parentElement;
+    assert.deepEqual([...h.panel.children].slice(1), [row, appearance, effects]);
+    assert.equal(effects.querySelector('legend').textContent, 'Visual effects');
+    h.trigger.click();
+    assert.equal(h.d.activeElement, language);
+
+    const media = h.queries.get('(max-width: 760px)');
+    media.matches = false;
+    media.listeners.forEach(listener => listener());
+    assert.deepEqual([...h.panel.children].slice(1), [effects, appearance]);
+    assert.equal(effects.querySelector('legend').textContent, 'Language and visual effects');
+    assert.equal(row.parentElement, effects);
+    assert.equal(h.d.activeElement, language);
+    assert.equal(h.panel.hidden, false);
+  } finally { h.dom.window.close(); }
+});
+
 test('Squish Switch uses Visa’s existing preferences, localized accessible state and reduced motion', () => {
   const h = environment({ language: true, reduce: true, squish: true });
   try {
     const language = h.panel.querySelector('.preferences-language [role=switch]');
     const effects = h.panel.querySelector('[data-squish-mode=effects] [role=switch]');
     const group = language.closest('fieldset');
+    const languageRow = group.querySelector('.preferences-language-row');
+    assert.equal(group.previousElementSibling.className, 'preferences-heading');
+    assert.ok(languageRow.contains(language));
+    assert.equal(languageRow.nextElementSibling.contains(effects), true);
+    assert.match(css, /@media\(max-width:760px\)\s*\{[\s\S]*?\.preferences-language-row \{ display:grid;/);
     assert.deepEqual([...group.querySelectorAll('[role=switch]')], [language, effects]);
     assert.equal(group.querySelector('legend').textContent, 'Language and visual effects');
     h.trigger.click();
@@ -363,16 +395,16 @@ test('unified controls preserve the real lazy lifecycle: no disabled import, no 
   assert.equal(calls.unmounts, 2);
 });
 
-test('theme Squish Switch keeps Light, Dark and Automatic through clock changes', () => {
+test('theme Squish Switch keeps Light, Dark and Auto through clock changes', () => {
   const h = environment({ hour: 22, reduce: true, squish: true });
   try {
     const theme = h.panel.querySelector('[data-squish-mode="theme"] [role="radiogroup"]');
     const radios = [...theme.querySelectorAll('[role="radio"]')];
-    assert.deepEqual(radios.map(radio => radio.textContent), ['Light', 'Dark', 'Automatic']);
+    assert.deepEqual(radios.map(radio => radio.textContent), ['Light', 'Dark', 'Auto']);
     assert.equal(radios.filter(radio => radio.getAttribute('aria-checked') === 'true').length, 1);
     assert.equal(theme.dataset.choice, 'automatic');
     assert.equal(theme.dataset.resolved, 'dark');
-    assert.equal(theme.getAttribute('aria-label'), 'Appearance, Automatic, currently dark');
+    assert.equal(theme.getAttribute('aria-label'), 'Appearance, Auto, currently dark');
     assert.equal(theme.style.getPropertyValue('--ss-position'), '1');
     assert.equal(theme.style.getPropertyValue('--ss-squish'), '1');
     assert.equal(h.panel.querySelector('[data-theme-choice="automatic"]').hidden, true);
@@ -391,7 +423,7 @@ test('theme Squish Switch keeps Light, Dark and Automatic through clock changes'
     assert.equal(h.d.documentElement.dataset.visaTheme, 'light');
     assert.equal(theme.dataset.resolved, 'light');
     assert.equal(theme.dataset.choice, 'automatic');
-    assert.equal(theme.getAttribute('aria-label'), 'Appearance, Automatic, currently light');
+    assert.equal(theme.getAttribute('aria-label'), 'Appearance, Auto, currently light');
     assert.equal(theme.style.getPropertyValue('--ss-position'), '1');
     h.d.documentElement.lang = 'vi';
     h.d.dispatchEvent(new h.w.Event('gary:language'));

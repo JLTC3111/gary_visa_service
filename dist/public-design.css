@@ -23,12 +23,13 @@ html[lang=vi] .visa-public .desktop-nav { margin-left:auto; }
 .visa-public .preferences-trigger,.visa-public .preferences-close { display:grid;place-items:center;width:44px;height:44px;padding:10px;border:1px solid transparent;border-radius:50%;background:transparent;color:inherit;cursor:pointer; }
 .visa-public .preferences-trigger:hover,.visa-public .preferences-trigger[aria-expanded=true] { border-color:var(--visa-header-line,var(--visa-control-border));background:var(--visa-header-hover,var(--visa-soft)); }
 .visa-public .header .preferences-trigger:focus-visible { outline-color:var(--visa-header-focus,var(--visa-focus)); }
-.visa-public .visa-preferences-panel { position:absolute;z-index:30;top:calc(100% + 14px);right:0;width:min(350px,calc(100vw - 32px));max-height:calc(100dvh - 110px);overflow:auto;overscroll-behavior:contain;padding:20px;background:var(--visa-surface);color:var(--visa-text);border:1px solid var(--visa-control-border);border-radius:14px;box-shadow:var(--visa-shadow);text-align:left; }
+.visa-public .visa-preferences-panel { position:absolute;z-index:30;top:calc(100% + 14px);right:0;width:min(350px,calc(100vw - 32px));max-height:calc(100dvh - 110px);overflow:auto;overscroll-behavior:contain;container:visa-preferences / inline-size;padding:clamp(.875rem,3vw,1.25rem);background:var(--visa-surface);color:var(--visa-text);border:1px solid var(--visa-control-border);border-radius:14px;box-shadow:var(--visa-shadow);text-align:left; }
 .visa-public .visa-preferences-panel[hidden],.visa-public [data-effects-hint][hidden],.visa-public [data-effects-fallback][hidden] { display:none; }
 .visa-public .preferences-heading { display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px; }
-.visa-public .preferences-heading h2 { margin:0;font:600 17px/1.4 'DM Sans',sans-serif;letter-spacing:-.01em;color:var(--visa-text); }
+.visa-public .preferences-heading h2 { margin:0;font:600 clamp(.9375rem,5.6cqi,1.0625rem)/1.4 'DM Sans',sans-serif;letter-spacing:-.01em;color:var(--visa-text); }
 .visa-public .preferences-close { flex:none;width:36px;height:36px;padding:8px;color:var(--visa-muted); }
 .visa-public .preferences-close:hover { background:var(--visa-soft);color:var(--visa-text); }
+@media(max-width:760px), (any-pointer:coarse) { .visa-public .preferences-close { width:44px;height:44px; } }
 .visa-public .visa-preferences-panel fieldset { min-width:0;margin:0;padding:16px 0 0;border:0; }
 .visa-public .visa-preferences-panel fieldset+fieldset { margin-top:18px;border-top:1px solid var(--visa-line); }
 .visa-public .visa-preferences-panel legend:not(.sr-only) { float:left;width:100%;margin:0 0 10px;padding:0; }
@@ -36,7 +37,7 @@ html[lang=vi] .visa-public .desktop-nav { margin-left:auto; }
 .visa-public .preferences-switch-row { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px; }
 .visa-public .preferences-switch-row + .preferences-switch-row { margin-top:6px; }
 .visa-public .preferences-options { clear:both;display:flex;gap:5px;padding:4px;background:var(--visa-soft);border:1px solid var(--visa-line);border-radius:9px; }
-.visa-public .preferences-options button { flex:1;min-width:0;min-height:44px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--visa-muted);font-size:13px;font-weight:500;line-height:1.4;padding:9px 7px;cursor:pointer; }
+.visa-public .preferences-options button { flex:1;min-width:0;min-height:44px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--visa-muted);font-size:13px;font-weight:500;line-height:1.4;padding:9px 7px;cursor:pointer;transition:background-color var(--gary-motion-close) ease,color var(--gary-motion-close) ease,border-color var(--gary-motion-close) ease; }
 .visa-public .preferences-options button:hover { background:var(--visa-raised);color:var(--visa-text); }
 .visa-public .preferences-options button[aria-pressed=true] { background:var(--visa-surface);border-color:var(--visa-control-border);color:var(--visa-accent);font-weight:700;box-shadow:0 2px 5px #0000000a; }
 .visa-public .preferences-options button:active { transform:translateY(1px); }
@@ -294,6 +295,11 @@ html[data-visa-theme="dark"] { --visa-step-bg:#183247; --visa-step-text:#8dd6ec;
  .visa-public .wordmark { min-width:0;font-size:34px; }.visa-public .wordmark-label { font-size:10px; }
  .visa-public .header-actions { gap:8px; }.visa-public .portal-link { font-size:12px; }
  .visa-public .visa-preferences-panel { position:fixed;top:80px;right:16px;max-height:calc(100dvh - 96px); }
+ .visa-public :is(.preferences-heading,.preferences-language-row)+fieldset { padding-block-start:0; }
+ .visa-public .preferences-language-row { display:grid;justify-content:stretch;gap:4px;margin-block-end:12px; }
+ .visa-public .preferences-language-row + .preferences-switch-row { margin-block-start:0; }
+ .visa-public .preferences-language-row .preferences-language { width:100%; }
+ .visa-public .preferences-language[data-squish-ready] > .squish-switch { --ss-width:clamp(7rem,48cqi,10rem); }
  .visa-public .mobile-nav { max-height:calc(100dvh - 80px); }
  .visa-public .mobile-nav-panel { padding:12px 24px 14px; }
  .visa-public .mobile-nav-links { justify-content:flex-start;gap:2px 18px; }

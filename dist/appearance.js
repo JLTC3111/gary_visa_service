@@ -1,10 +1,14 @@
 const copy = {
-  en: { preferences: 'Website preferences', close: 'Close preferences', switches: 'Language and visual effects', language: 'Language', theme: 'Appearance', light: 'Light', dark: 'Dark', automatic: 'Automatic', effects: 'Visual effects', on: 'On', off: 'Off', help: 'Turn off the animated highway to save graphics power.', shortcut: 'Visual settings', hint: 'Click the road to pause. Press and hold to accelerate.', pausedHint: 'Click the road or press Play to resume.', play: 'Play animation', pause: 'Pause animation', unavailable: 'Static view. Animation is unavailable on this device.' },
+  en: { preferences: 'Website preferences', close: 'Close preferences', switches: 'Language and visual effects', language: 'Language', theme: 'Appearance', light: 'Light', dark: 'Dark', automatic: 'Auto', effects: 'Visual effects', on: 'On', off: 'Off', help: 'Turn off the animated highway to save graphics power.', shortcut: 'Visual settings', hint: 'Click the road to pause. Press and hold to accelerate.', pausedHint: 'Click the road or press Play to resume.', play: 'Play animation', pause: 'Pause animation', unavailable: 'Static view. Animation is unavailable on this device.' },
   vi: { preferences: 'Tùy chọn website', close: 'Đóng tùy chọn', switches: 'Ngôn ngữ và hiệu ứng', language: 'Ngôn ngữ', theme: 'Giao diện', light: 'Sáng', dark: 'Tối', automatic: 'Tự động', effects: 'Hiệu ứng', on: 'Bật', off: 'Tắt', help: 'Tắt đường cao tốc chuyển động để tiết kiệm tài nguyên đồ họa.', shortcut: 'Tùy chọn hiệu ứng', hint: 'Nhấp vào đường để tạm dừng. Nhấn giữ để tăng tốc.', pausedHint: 'Nhấp vào đường hoặc nhấn Phát để tiếp tục.', play: 'Phát hoạt ảnh', pause: 'Tạm dừng hoạt ảnh', unavailable: 'Hình nền tĩnh. Thiết bị này không hỗ trợ hoạt ảnh.' }
 };
 const preferencesRoot = document.querySelector('.visa-preferences');
 const panel = document.getElementById('visa-preferences-panel');
 const trigger = document.getElementById('visa-preferences-trigger');
+const mobilePreferences = matchMedia('(max-width: 760px)');
+const languageRow = panel?.querySelector('.preferences-language-row');
+const switchGroup = languageRow?.closest('fieldset');
+const appearanceGroup = panel?.querySelector('[data-preferences-appearance]')?.closest('fieldset');
 const hero = document.querySelector('#visa-cinematic-hero');
 let feedbackTimer = null;
 let returnFocus = trigger;
@@ -45,7 +49,8 @@ function renderPreferences() {
   trigger?.setAttribute('aria-label', t.preferences);
   document.querySelectorAll('[data-preferences-title]').forEach(node => node.textContent = t.preferences);
   document.querySelectorAll('[data-close-preferences]').forEach(node => node.setAttribute('aria-label', t.close));
-  for (const [key, value] of [['switches', t.switches], ['language', t.language], ['appearance', t.theme], ['effects', t.effects], ['help', t.help]]) {
+  const switchGroupLabel = mobilePreferences.matches ? t.effects : t.switches;
+  for (const [key, value] of [['switches', switchGroupLabel], ['language', t.language], ['appearance', t.theme], ['effects', t.effects], ['help', t.help]]) {
     document.querySelectorAll(`[data-preferences-${key}]`).forEach(node => node.textContent = value);
   }
   document.querySelectorAll('[data-lang]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.lang === (document.documentElement.lang === 'vi' ? 'vi' : 'en'))));
@@ -61,6 +66,17 @@ function renderPreferences() {
   document.querySelectorAll('[data-effects-hint]').forEach(node => node.textContent = t.hint);
   document.querySelectorAll('[data-effects-fallback]').forEach(node => node.textContent = t.unavailable);
   renderEffectsGuidance();
+}
+function placePreferenceRows() {
+  if (!switchGroup || !appearanceGroup) return;
+  const focused = document.activeElement;
+  if (mobilePreferences.matches) {
+    switchGroup.before(languageRow, appearanceGroup);
+  } else {
+    switchGroup.firstElementChild.after(languageRow);
+    switchGroup.after(appearanceGroup);
+  }
+  if (panel.contains(focused) && document.activeElement !== focused) focused.focus({ preventScroll: true });
 }
 function closePreferences(restoreFocus = false) {
   if (!panel || panel.hidden) return;
@@ -100,6 +116,11 @@ document.addEventListener('keydown', event => {
 document.addEventListener('gary:visual-preferences', renderPreferences);
 document.addEventListener('gary:language', renderPreferences);
 window.addEventListener('gary:visual-status', event => { visualStatus = event.detail?.status; renderEffectsGuidance(); flashPlaybackFeedback(); });
+if (mobilePreferences.matches) placePreferenceRows();
+mobilePreferences.addEventListener('change', () => {
+  placePreferenceRows();
+  renderPreferences();
+});
 renderPreferences();
 hero?.addEventListener('pointermove', flashPlaybackFeedback);
 window.addEventListener('pagehide', clearPlaybackFeedback);

@@ -169,11 +169,11 @@ html[data-jobs-theme-preference="automatic"] [data-squish-mode="theme"] > .squis
 .squish-choice .squish-switch__options {
   inset: var(--ss-inset);
   z-index: 1;
-  grid-template-columns: repeat(3, minmax(4.5rem, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   place-items: center;
   overflow: visible;
   font-family: inherit;
-  font-size: 13px;
+  font-size: clamp(.75rem, 5cqi, .8125rem);
   font-weight: 650;
   line-height: 1.25;
 }

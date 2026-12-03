@@ -44,9 +44,12 @@ test('the compact staff header reuses the language switch in Preferences and res
    h.d.dispatchEvent(new h.w.Event('gary:language'));
   });
   assert.equal(button.closest('.portal-preferences-panel'),panel);
+  const languageRow=panel.querySelector('.portal-preferences-language');
+  assert.equal(panel.querySelector('.portal-preferences-heading').nextElementSibling,languageRow);
+  assert.equal(languageRow.nextElementSibling.tagName,'FIELDSET');
   assert.equal(button.parentElement.parentElement.hidden,false);
   assert.equal(panel.hidden,true);
-  trigger.click();button.focus();button.click();
+  trigger.click();assert.equal(h.d.activeElement,button);button.click();
   assert.deepEqual(locales,['vi']);
   assert.equal(panel.querySelector('[data-portal-language-label]').textContent,'Ngôn ngữ');
   assert.equal(button.getAttribute('aria-checked'),'true');
@@ -122,7 +125,7 @@ test('customer appearance and access remain separate from the staff presentation
  }finally{h.close();}
 });
 
-test('a signed-in customer profile can use Light, Dark and Automatic while keeping its photo controls',async()=>{
+test('a signed-in customer profile can use Light, Dark and Auto while keeping its photo controls',async()=>{
  const h=harness({theme:'dark',role:'customer'});try{
   const input=h.d.getElementById('profile-avatar-file');
   h.d.body.dataset.visaView='profile';await settle();
@@ -175,7 +178,7 @@ test('portal theme Squish Switch follows the shared preference and clock changes
     change(h, 'automatic');
     assert.equal(theme.dataset.choice, 'automatic');
     assert.equal(theme.dataset.resolved, 'light');
-    assert.equal(theme.getAttribute('aria-label'), 'Appearance, Automatic, currently light');
+    assert.equal(theme.getAttribute('aria-label'), 'Appearance, Auto, currently light');
     h.d.documentElement.lang = 'vi';
     h.d.dispatchEvent(new h.w.Event('gary:language'));
     assert.equal(theme.querySelector('[role=radio][aria-checked=true]').textContent, 'Tự động');
