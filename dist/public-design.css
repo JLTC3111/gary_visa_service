@@ -298,7 +298,6 @@ html[data-visa-theme="dark"] { --visa-step-bg:#183247; --visa-step-text:#8dd6ec;
  .visa-public :is(.preferences-heading,.preferences-language-row)+fieldset { padding-block-start:0; }
  .visa-public .preferences-language-row { display:grid;justify-content:stretch;gap:4px;margin-block-end:12px; }
  .visa-public .preferences-language-row + .preferences-switch-row { margin-block-start:0; }
- .visa-public .preferences-effects-row { display:grid;grid-template-columns:minmax(0,1fr) auto; }
  .visa-public .preferences-language-row .preferences-language { width:100%; }
  .visa-public .preferences-language[data-squish-ready] > .squish-switch { --ss-width:clamp(7rem,48cqi,10rem); }
  .visa-public .mobile-nav { max-height:calc(100dvh - 80px); }
