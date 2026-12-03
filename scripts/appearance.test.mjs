@@ -363,19 +363,19 @@ test('theme Squish Switch keeps Light, Dark and System, including persistence an
   try {
     const theme = h.panel.querySelector('[data-squish-mode="theme"] [role="radiogroup"]');
     const radios = [...theme.querySelectorAll('[role="radio"]')];
-    assert.deepEqual(radios.map(radio => radio.textContent), ['Light', 'Dark', 'System']);
+    assert.deepEqual(radios.map(radio => radio.textContent), ['Light', 'Dark', 'System', 'Automatic']);
     assert.equal(radios.filter(radio => radio.getAttribute('aria-checked') === 'true').length, 1);
     assert.equal(theme.dataset.choice, 'system');
     assert.equal(theme.dataset.resolved, 'dark');
     assert.equal(theme.getAttribute('aria-label'), 'Appearance, System, currently dark');
-    assert.equal(theme.style.getPropertyValue('--ss-position'), '1');
+    assert.equal(theme.style.getPropertyValue('--ss-position'), String(2/3));
     assert.equal(theme.style.getPropertyValue('--ss-squish'), '1');
     assert.equal(h.panel.querySelector('[data-theme-choice="system"]').hidden, true);
     assert.equal(h.panel.querySelectorAll('[data-squish-mode="theme"] [role="radiogroup"]').length, 1);
     key(h, theme, 'ArrowLeft');
     assert.equal(h.w.localStorage.getItem('gary-visa-theme'), 'dark');
     assert.equal(theme.dataset.choice, 'dark');
-    assert.equal(theme.style.getPropertyValue('--ss-position'), '0.5');
+    assert.equal(theme.style.getPropertyValue('--ss-position'), String(1/3));
     assert.equal(h.panel.querySelector('[data-theme-choice="dark"]').getAttribute('aria-pressed'), 'true');
     const color = h.queries.get('(prefers-color-scheme: dark)');
     color.matches = false;
@@ -389,7 +389,7 @@ test('theme Squish Switch keeps Light, Dark and System, including persistence an
     assert.equal(theme.dataset.resolved, 'light');
     assert.equal(theme.dataset.choice, 'system');
     assert.equal(theme.getAttribute('aria-label'), 'Appearance, System, currently light');
-    assert.equal(theme.style.getPropertyValue('--ss-position'), '1');
+    assert.equal(theme.style.getPropertyValue('--ss-position'), String(2/3));
     h.d.documentElement.lang = 'vi';
     h.d.dispatchEvent(new h.w.Event('gary:language'));
     assert.equal(theme.getAttribute('aria-label'), 'Giao diện, Hệ thống, đang sáng');
@@ -400,6 +400,13 @@ test('theme Squish Switch keeps Light, Dark and System, including persistence an
     color.matches = true;
     color.listeners.forEach(fn => fn());
     assert.equal(theme.dataset.choice, 'light', 'an explicit theme stays put when the system changes');
+    h.w.Date.prototype.getHours = () => 12;
+    key(h, theme, 'End');
+    assert.equal(h.w.localStorage.getItem('gary-visa-theme'), 'automatic');
+    assert.equal(theme.dataset.resolved, 'light');
+    h.w.Date.prototype.getHours = () => 18;
+    h.w.dispatchEvent(new h.w.Event('pageshow'));
+    assert.equal(theme.dataset.resolved, 'dark');
   } finally { h.switches.destroy(); h.dom.window.close(); }
 });
 
@@ -409,7 +416,7 @@ test('theme Squish Switch squashes while dragged, cancels on Escape and snaps wh
     h.trigger.click();
     const theme = h.panel.querySelector('[data-squish-mode="theme"] [role="radiogroup"]');
     assert.equal(h.panel.hidden, false);
-    assert.equal(theme.style.getPropertyValue('--ss-position'), '1');
+    assert.equal(theme.style.getPropertyValue('--ss-position'), String(2/3));
     const pointer = (type, clientX) => {
       const event = new h.w.MouseEvent(type, { bubbles: true, button: 0, clientX, detail: 1 });
       Object.defineProperty(event, 'pointerId', { value: 7 });
@@ -420,7 +427,7 @@ test('theme Squish Switch squashes while dragged, cancels on Escape and snaps wh
     h.w.cancelAnimationFrame = () => { frame = null; };
     pointer('pointerdown', 200);
     pointer('pointermove', 197);
-    assert.equal(theme.style.getPropertyValue('--ss-position'), '1');
+    assert.equal(theme.style.getPropertyValue('--ss-position'), String(2/3));
     pointer('pointermove', 80);
     assert.ok(Number(theme.style.getPropertyValue('--ss-squish')) > 1);
     assert.equal(theme.dataset.choice, 'system');
@@ -432,7 +439,7 @@ test('theme Squish Switch squashes while dragged, cancels on Escape and snaps wh
     const motion = h.queries.get('(prefers-reduced-motion: reduce)');
     motion.matches = true;
     motion.listeners.forEach(listener => listener());
-    assert.equal(theme.style.getPropertyValue('--ss-position'), '1');
+    assert.equal(theme.style.getPropertyValue('--ss-position'), String(2/3));
     assert.equal(theme.style.getPropertyValue('--ss-squish'), '1');
     pointer('pointerdown', 200);
     pointer('pointermove', 40);

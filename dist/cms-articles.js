@@ -269,7 +269,7 @@ export function renderArticleDocument(shell,options){
     .replace('id="article-theme-label">Appearance',`id="article-theme-label">${local(language,'Appearance','Giao diện')}`)
     .replace('aria-label="Gary Agency home"',`aria-label="${local(language,'Gary Agency home','Trang chủ Gary Agency')}"`)
     .replace('aria-label="Language" id="article-languages"',`aria-label="${local(language,'Language','Ngôn ngữ')}" id="article-languages"`)
-    .replace(/(value="(?:system|light|dark)">)(System|Light|Dark)</g,(_,attribute,label)=>`${attribute}${language==='vi'?{System:'Hệ thống',Light:'Sáng',Dark:'Tối'}[label]:label}<`);
+    .replace(/(value="(?:system|light|dark|automatic)">)(System|Light|Dark|Automatic)</g,(_,attribute,label)=>`${attribute}${language==='vi'?{System:'Hệ thống',Light:'Sáng',Dark:'Tối',Automatic:'Tự động'}[label]:label}<`);
 }
 
 export function renderArticlePage(doc,options){

@@ -1,5 +1,5 @@
 import {accountRoleLabel, mountAccountMenu} from './account-menu.js';
-import {readVisaAvatarReferences} from './profile-avatar.js';
+import {readVisaAvatarReferences, visaAvatarChannel} from './profile-avatar.js';
 import {portalCopy} from './portal-copy.js';
 import {db} from './backend.js';
 
@@ -9,6 +9,7 @@ export function mountPublicAccountMenu(doc, client = db) {
   const win = doc.defaultView;
   const t = key => portalCopy[doc.documentElement.lang]?.[key] ?? portalCopy.en[key];
   let sessionId, account, access, request, photo = '', name = '', failed = false, checking = false;
+  let photoKey = '', photoExpiry = 0, profileRevision = 0, sessionCheck;
 
   const menu = mountAccountMenu(root, {
     destinations: {
@@ -50,13 +51,19 @@ export function mountPublicAccountMenu(doc, client = db) {
   function setSession(id) {
     if (id === sessionId) return;
     if (sessionId !== undefined) menu.close(true);
+    win.clearTimeout(sessionCheck);
     request?.abort();
     request = undefined;
     sessionId = id;
     account = access = undefined;
     photo = name = '';
+    photoKey = '';
+    photoExpiry = 0;
+    profileRevision++;
     failed = checking = false;
     render();
+    // Leave the SDK's auth callback before verifying identity or reading a profile.
+    if (id) sessionCheck = win.setTimeout(() => void checkAccess(), 0);
   }
 
   async function checkAccess() {
@@ -80,15 +87,15 @@ export function mountPublicAccountMenu(doc, client = db) {
       if (check.signal.aborted) return;
       const user = identity.data?.user;
       if (identity.error || user?.id !== id) throw new Error('Account could not be verified');
+      account = user;
+      const fullName = user.user_metadata?.full_name;
+      if (!name && typeof fullName === 'string') name = fullName.trim();
+      render();
+      void loadProfile(id, check.signal);
       const result = await client.rpc('gary_my_access').abortSignal(check.signal);
       if (check.signal.aborted) return;
       if (result.error || typeof result.data?.member !== 'boolean') throw new Error('Visa access could not be verified');
-      account = user;
       access = result.data;
-      const fullName = user.user_metadata?.full_name;
-      if (!name && typeof fullName === 'string') name = fullName.trim();
-      // These optional details can arrive after the verified destinations are shown.
-      void loadProfile(id, check.signal);
     } catch {
       if (!check.signal.aborted) failed = true;
     } finally {
@@ -101,16 +108,26 @@ export function mountPublicAccountMenu(doc, client = db) {
   }
 
   async function loadProfile(id, signal) {
+    const revision = ++profileRevision;
+    const current = () => !signal.aborted && sessionId === id && account?.id === id && revision === profileRevision;
     try {
-      const {data} = await client.from('gary_profiles').select('full_name').eq('id', id).abortSignal(signal).maybeSingle();
-      if (signal.aborted) return;
-      if (data?.full_name?.trim()) name = data.full_name.trim();
-      render();
-      const reference = (await readVisaAvatarReferences(client, [id])).get(id);
-      if (signal.aborted) return;
-      const avatar = reference.path ? await client.storage.from(reference.bucket).createSignedUrl(reference.path, 300) : {};
-      if (signal.aborted) return;
+      const [profile, references] = await Promise.allSettled([
+        client.from('gary_profiles').select('full_name').eq('id', id).abortSignal(signal).maybeSingle(),
+        readVisaAvatarReferences(client, [id]),
+      ]);
+      if (!current()) return;
+      const fullName = profile.status === 'fulfilled' && profile.value.data?.full_name?.trim();
+      if (fullName && fullName !== name) { name = fullName; render(); }
+      if (references.status !== 'fulfilled') return;
+      const reference = references.value.get(id);
+      const key = reference?.path ? `${reference.bucket}/${reference.path}` : '';
+      if (key === photoKey && photo && Date.now() < photoExpiry - 30000) return;
+      if (key !== photoKey) { photo = ''; photoKey = key; render(); }
+      if (!key) return;
+      const avatar = await client.storage.from(reference.bucket).createSignedUrl(reference.path, 300);
+      if (!current()) return;
       photo = avatar.data?.signedUrl ?? '';
+      photoExpiry = Date.now() + 300000;
       render();
     } catch { /* A photo or profile lookup failure leaves the verified account usable. */ }
   }
@@ -118,6 +135,13 @@ export function mountPublicAccountMenu(doc, client = db) {
   render();
   client.auth.onAuthStateChange((_event, session) => setSession(session?.user?.id ?? null));
   doc.addEventListener('gary:language', render);
+  const refreshPhoto = () => {
+    if (account?.id === sessionId && account && request && !request.signal.aborted) void loadProfile(account.id, request.signal);
+  };
+  visaAvatarChannel(win, refreshPhoto);
+  win.addEventListener('focus', refreshPhoto);
+  win.addEventListener('pageshow', event => { if (event.persisted) refreshPhoto(); });
+  doc.addEventListener('visibilitychange', () => { if (!doc.hidden) refreshPhoto(); });
 }
 
 if (typeof document !== 'undefined') mountPublicAccountMenu(document);

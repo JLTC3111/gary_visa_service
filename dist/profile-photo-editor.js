@@ -72,7 +72,7 @@ export function mountProfilePhoto({
   const retry = get('profile-avatar-retry'), feedback = get('profile-avatar-feedback');
   const listeners = new win.AbortController(), {signal} = listeners;
   let owner, current, picture = '', localUrl = '', image, problem = '';
-  let working = false, loading = false, paused = false, accountEpoch = 0, selectionEpoch = 0;
+  let working = false, loading = false, paused = false, accountEpoch = 0, selectionEpoch = 0, readRevision = 0;
   const renderZoom = mountCropZoom(root, zoom, t, draw, signal);
 
   function render() {
@@ -112,16 +112,17 @@ export function mountProfilePhoto({
 
   async function refresh(epoch, showError) {
     const id = owner;
+    const attempt = ++readRevision;
     try {
       const next = await read(id);
-      if (epoch !== accountEpoch) return;
+      if (epoch !== accountEpoch || attempt !== readRevision) return;
       const samePhoto = current?.path === next.path && current?.version === next.version;
       current = next;
       if (samePhoto && picture) return;
       const url = next.blob ? win.URL.createObjectURL(next.blob) : '';
       showPhoto(url || next.url, url);
     } catch {
-      if (epoch === accountEpoch && showError) problem = 'avatarLoadError';
+      if (epoch === accountEpoch && attempt === readRevision && showError) problem = 'avatarLoadError';
     }
   }
 
@@ -187,6 +188,7 @@ export function mountProfilePhoto({
   async function mutate(removing) {
     if (paused || working || loading || !owner || !current || (removing ? !current.path : !image)) return;
     const epoch = accountEpoch;
+    ++readRevision;
     ++selectionEpoch;
     working = true; problem = '';
     onBusy?.(true);
@@ -234,7 +236,9 @@ export function mountProfilePhoto({
   remove.addEventListener('click', () => void mutate(true), {signal});
   retry?.addEventListener('click', () => void load(owner), {signal});
   render();
-  return {load, reset, render, setPaused(value) { paused = value; render(); }, isWorking: () => working, destroy() {
+  return {load, reset, render, refresh() {
+    if (owner && !loading && !working && !image) return refresh(accountEpoch, false).then(render);
+  }, setPaused(value) { paused = value; render(); }, isWorking: () => working, destroy() {
     listeners.abort();
     reset();
   }};

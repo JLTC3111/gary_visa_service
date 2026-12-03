@@ -162,7 +162,7 @@ test('portal theme Squish Switch follows the shared preference and system change
     assert.equal(h.d.querySelectorAll('[data-squish-key="visa-portal-theme"] [role=radiogroup]').length, 1);
     assert.equal(theme.dataset.choice, 'system');
     assert.equal(theme.dataset.resolved, 'dark');
-    assert.equal(theme.style.getPropertyValue('--ss-position'), '1');
+    assert.equal(theme.style.getPropertyValue('--ss-position'), String(2/3));
     theme.dispatchEvent(new h.w.KeyboardEvent('keydown', {key: 'Home', bubbles: true, cancelable: true}));
     assert.equal(select.value, 'light');
     assert.equal(h.w.localStorage.getItem('gary-visa-theme'), 'light');

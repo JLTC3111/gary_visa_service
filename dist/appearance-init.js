@@ -4,13 +4,20 @@
   const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
   const dark = matchMedia('(prefers-color-scheme: dark)');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const validTheme = value => ['light', 'dark', 'system'].includes(value) ? value : 'system';
+  const validTheme = value => ['light', 'dark', 'system', 'automatic'].includes(value) ? value : 'system';
   let theme = validTheme(read('gary-visa-theme'));
   let motion = read('gary-visa-effects');
+  let timer;
   if (!['on', 'off'].includes(motion)) motion = null;
   function apply() {
-    const resolvedTheme = theme === 'system' ? dark.matches ? 'dark' : 'light' : theme;
+    clearTimeout(timer);
+    const hour = new Date().getHours();
+    const resolvedTheme = theme === 'automatic' ? (hour >= 6 && hour < 18 ? 'light' : 'dark')
+      : theme === 'system' ? (dark.matches ? 'dark' : 'light') : theme;
+    if (theme === 'automatic' && !document.hidden) timer = setTimeout(apply, 60000 - Date.now() % 60000);
     const effects = motion ? motion === 'on' : !reduce.matches && !navigator.connection?.saveData;
+    const previous = window.garyVisaPreferences;
+    if (previous?.theme === theme && previous.resolvedTheme === resolvedTheme && previous.effects === effects && previous.effectsPreference === motion) return;
     root.dataset.visaTheme = resolvedTheme;
     root.dataset.visaThemePreference = theme;
     root.dataset.visaEffects = effects ? 'on' : 'off';
@@ -28,9 +35,12 @@
   reduce.addEventListener('change', apply);
   navigator.connection?.addEventListener('change', apply);
   addEventListener('storage', event => {
-    if (event.key === 'gary-visa-theme') theme = validTheme(read('gary-visa-theme'));
-    if (event.key === 'gary-visa-effects') { const value = read('gary-visa-effects'); motion = ['on', 'off'].includes(value) ? value : null; }
-    apply();
+    if (event.key === 'gary-visa-theme' || event.key === null) theme = validTheme(read('gary-visa-theme'));
+    if (event.key === 'gary-visa-effects' || event.key === null) { const value = read('gary-visa-effects'); motion = ['on', 'off'].includes(value) ? value : null; }
+    if (event.key === 'gary-visa-theme' || event.key === 'gary-visa-effects' || event.key === null) apply();
   });
+  addEventListener('focus', apply);
+  addEventListener('pageshow', apply);
+  document.addEventListener('visibilitychange', apply);
   apply();
 })();

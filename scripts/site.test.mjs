@@ -44,7 +44,7 @@ test('Visa public account menu keeps sign-in and verified routes distinct', asyn
  try {
   let user, accessResult, subscription, signoutOptions, signoutError;
   const signed = [], version='82000000-0000-4000-8000-000000000001';
-  const currentPath='customer-fixture/'+version+'.webp';
+  let currentPath='customer-fixture/'+version+'.webp';
   const client = {
    auth: {
     onAuthStateChange: callback => { subscription = callback; },
@@ -64,7 +64,7 @@ test('Visa public account menu keeps sign-in and verified routes distinct', asyn
    }),
    storage: {from: bucket => ({createSignedUrl: async path => {
     signed.push({bucket,path});
-    return {data: {signedUrl: 'https://example.test/avatar'}};
+    return {data: {signedUrl: path.endsWith(version+'.webp') ? 'https://example.test/avatar' : 'https://example.test/replacement'}};
    }})}
   };
   mountPublicAccountMenu(doc, client);
@@ -97,6 +97,10 @@ test('Visa public account menu keeps sign-in and verified routes distinct', asyn
   session('SIGNED_IN', {id: 'customer-fixture', email: 'customer@example.test', user_metadata: {role: 'staff'}});
   assert.equal(panel.hidden, true);
   accessResult = {data: {member: false}};
+  await new Promise(resolve => w.setTimeout(resolve, 0));
+  await flush();
+  assert.equal(panel.hidden, true);
+  assert.equal(trigger.querySelector('img').src, 'https://example.test/avatar', 'verified photo loads before opening');
   trigger.click();
   await flush();
   finish({data: {member: true, operations: 'admin'}});
@@ -107,8 +111,14 @@ test('Visa public account menu keeps sign-in and verified routes distinct', asyn
   assert.equal(panel.querySelector('.visa-account-identity small').textContent, 'customer@example.test');
   assert.deepEqual(signed,[{bucket:'gary-visa-profile-photos',path:currentPath}]);
   assert.equal(panel.querySelector('.visa-account-identity img').src,'https://example.test/avatar');
+  currentPath='customer-fixture/82000000-0000-4000-8000-000000000002.webp';
+  w.dispatchEvent(new w.Event('focus'));
+  await flush();
+  assert.equal(trigger.querySelector('img').src,'https://example.test/replacement');
+  assert.equal(panel.querySelector('.visa-account-identity img').src,'https://example.test/replacement');
 
   session('SIGNED_IN', {id: 'cms-fixture', email: 'cms@example.test'});
+  assert.equal(trigger.querySelector('img'),null);
   accessResult = {error: {status: 503}};
   trigger.click();
   await flush();
@@ -122,7 +132,7 @@ test('Visa public account menu keeps sign-in and verified routes distinct', asyn
   assert.equal(destination('staffProfile').search, '?area=staff&view=profile');
   assert.equal(destination('staffProfile').querySelector('.visa-account-item-label').textContent, 'Hồ sơ nhân viên của tôi');
   assert.match(panel.querySelector('.visa-account-badges').textContent, /Biên tập/);
-  assert.equal(signed.length,1);
+  assert.equal(signed.length,2);
   assert.equal(panel.querySelector('.visa-account-identity img'),null);
   const signout = panel.querySelector('.visa-account-signout');
   const description = doc.getElementById(signout.getAttribute('aria-describedby'));

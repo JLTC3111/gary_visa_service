@@ -2,6 +2,12 @@ const copy = {
   en: { preferences: 'Website preferences', close: 'Close preferences', switches: 'Language and visual effects', language: 'Language', theme: 'Appearance', light: 'Light', dark: 'Dark', system: 'System', effects: 'Visual effects', on: 'On', off: 'Off', help: 'Turn off the animated highway to save graphics power.', shortcut: 'Visual settings', hint: 'Click the road to pause. Press and hold to accelerate.', pausedHint: 'Click the road or press Play to resume.', play: 'Play animation', pause: 'Pause animation', unavailable: 'Static view. Animation is unavailable on this device.' },
   vi: { preferences: 'Tùy chọn website', close: 'Đóng tùy chọn', switches: 'Ngôn ngữ và hiệu ứng', language: 'Ngôn ngữ', theme: 'Giao diện', light: 'Sáng', dark: 'Tối', system: 'Hệ thống', effects: 'Hiệu ứng', on: 'Bật', off: 'Tắt', help: 'Tắt đường cao tốc chuyển động để tiết kiệm tài nguyên đồ họa.', shortcut: 'Tùy chọn hiệu ứng', hint: 'Nhấp vào đường để tạm dừng. Nhấn giữ để tăng tốc.', pausedHint: 'Nhấp vào đường hoặc nhấn Phát để tiếp tục.', play: 'Phát hoạt ảnh', pause: 'Tạm dừng hoạt ảnh', unavailable: 'Hình nền tĩnh. Thiết bị này không hỗ trợ hoạt ảnh.' }
 };
+const appearanceHelp = {
+  light: ['Always uses light appearance.', 'Luôn dùng giao diện sáng.'],
+  dark: ['Always uses dark appearance.', 'Luôn dùng giao diện tối.'],
+  system: ['Follows your device appearance settings.', 'Theo cài đặt giao diện của thiết bị.'],
+  automatic: ['Uses light appearance from 6 AM to 6 PM local time.', 'Dùng giao diện sáng từ 6:00 đến 18:00 theo giờ địa phương.']
+};
 const preferencesRoot = document.querySelector('.visa-preferences');
 const panel = document.getElementById('visa-preferences-panel');
 const trigger = document.getElementById('visa-preferences-trigger');
@@ -40,7 +46,8 @@ function renderEffectsGuidance() {
   if (!available) clearPlaybackFeedback();
 }
 function renderPreferences() {
-  const t = copy[document.documentElement.lang === 'vi' ? 'vi' : 'en'];
+  const vi = document.documentElement.lang === 'vi';
+  const t = copy[vi ? 'vi' : 'en'];
   const preferences = window.garyVisaPreferences;
   trigger?.setAttribute('aria-label', t.preferences);
   document.querySelectorAll('[data-preferences-title]').forEach(node => node.textContent = t.preferences);
@@ -50,9 +57,12 @@ function renderPreferences() {
   }
   document.querySelectorAll('[data-lang]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.lang === (document.documentElement.lang === 'vi' ? 'vi' : 'en'))));
   document.querySelectorAll('[data-theme-choice]').forEach(button => {
-    button.textContent = t[button.dataset.themeChoice];
+    const label = button.querySelector('[data-theme-label]') || button;
+    label.textContent = button.dataset.themeChoice === 'automatic' ? (vi ? 'Tự động' : 'Automatic') : t[button.dataset.themeChoice];
     button.setAttribute('aria-pressed', String(button.dataset.themeChoice === preferences.theme));
   });
+  const help = panel?.querySelector('[data-appearance-help]');
+  if (help) help.textContent = appearanceHelp[preferences.theme][vi ? 1 : 0];
   document.querySelectorAll('[data-effects-choice]').forEach(button => {
     button.textContent = t[button.dataset.effectsChoice];
     button.setAttribute('aria-pressed', String((button.dataset.effectsChoice === 'on') === preferences.effects));
@@ -62,8 +72,28 @@ function renderPreferences() {
   document.querySelectorAll('[data-effects-fallback]').forEach(node => node.textContent = t.unavailable);
   renderEffectsGuidance();
 }
+let stopPreferencesLayout;
+function trackPreferencesLayout() {
+  const header = preferencesRoot?.closest('.header'), viewport = window.visualViewport;
+  if (!header || !panel) return;
+  const fit = () => panel.style.setProperty('--preferences-room', `${(viewport ? viewport.height + viewport.offsetTop : window.innerHeight) - header.getBoundingClientRect().bottom}px`);
+  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+  observer?.observe(header);
+  window.addEventListener('resize', fit);
+  viewport?.addEventListener('resize', fit);
+  viewport?.addEventListener('scroll', fit);
+  fit();
+  stopPreferencesLayout = () => {
+    observer?.disconnect();
+    window.removeEventListener('resize', fit);
+    viewport?.removeEventListener('resize', fit);
+    viewport?.removeEventListener('scroll', fit);
+    stopPreferencesLayout = undefined;
+  };
+}
 function closePreferences(restoreFocus = false) {
   if (!panel || panel.hidden) return;
+  stopPreferencesLayout?.();
   panel.hidden = true;
   panel.inert = true;
   document.querySelectorAll('[data-open-preferences]').forEach(button => button.setAttribute('aria-expanded', 'false'));
@@ -78,6 +108,8 @@ function openPreferences(source) {
   returnFocus = source;
   panel.hidden = false;
   panel.inert = false;
+  stopPreferencesLayout?.();
+  trackPreferencesLayout();
   document.querySelectorAll('[data-open-preferences]').forEach(button => button.setAttribute('aria-expanded', 'true'));
   const first = source.dataset.openPreferences === 'effects'
     ? panel.querySelector('[data-squish-mode="effects"] .squish-switch') || panel.querySelector('[data-effects-choice][aria-pressed="true"]')

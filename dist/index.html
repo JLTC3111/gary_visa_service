@@ -61,16 +61,12 @@
     <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
     <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18Z"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 8V3H3v13h5"/></symbol>
-    <symbol id="i-sliders" viewBox="0 0 24 24">
-      <path d="
-        M3 5h3m4 0h11
-        M3 12h11m4 0h3
-        M3 19h5m4 0h9
-      "/>
-      <circle cx="8" cy="5" r="2"/>
-      <circle cx="16" cy="12" r="2"/>
-      <circle cx="10" cy="19" r="2"/>
-    </symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 6h7m4 0h7M3 12h11m4 0h3M3 18h3m4 0h11M10 4v4m8 2v4M6 16v4"/></symbol>
+    <symbol id="i-pref-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="i-pref-moon" viewBox="0 0 24 24"><path d="M20 15a8 8 0 0 1-11-11 9 9 0 1 0 11 11Z"/></symbol>
+    <symbol id="i-pref-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></symbol>
+    <symbol id="i-pref-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l-3 2"/></symbol>
+    <symbol id="i-pref-effects" viewBox="0 0 24 24"><path d="M9 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2Zm9 10v6m-3-3h6"/></symbol>
   </svg>
 
   <div class="topbar">
@@ -88,16 +84,20 @@
             <fieldset>
               <legend class="sr-only" data-preferences-switches>Language and visual effects</legend>
               <div class="preferences-switch-row">
-                <span class="preferences-switch-label" data-preferences-language>Language</span>
-                <div class="preferences-options preferences-language" data-squish-key="visa-public-language"><button type="button" data-lang="en" data-squish-target="off" lang="en" aria-pressed="true">English</button><button type="button" data-lang="vi" data-squish-target="on" lang="vi" aria-pressed="false">Tiếng Việt</button></div>
+                <span class="preferences-switch-label"><svg class="icon preferences-label-icon" aria-hidden="true"><use href="#i-globe"/></svg><span data-preferences-language>Language</span></span>
+                <div class="preferences-options preferences-language" data-squish-key="visa-public-language"><button type="button" data-lang="en" data-squish-target="off" lang="en" aria-pressed="true">EN</button><button type="button" data-lang="vi" data-squish-target="on" lang="vi" aria-pressed="false">VI</button></div>
               </div>
               <div class="preferences-switch-row">
-                <span class="preferences-switch-label" data-preferences-effects>Visual effects</span>
-                <div class="preferences-options" data-squish-key="visa-effects" data-squish-mode="effects"><button type="button" data-effects-choice="on" data-squish-target="on" aria-pressed="false">On</button><button type="button" data-effects-choice="off" data-squish-target="off" aria-pressed="true">Off</button></div>
+                <span class="preferences-switch-label"><svg class="icon preferences-label-icon" aria-hidden="true"><use href="#i-pref-effects"/></svg><span data-preferences-effects>Visual effects</span></span>
+                <div class="preferences-options" data-squish-key="visa-effects" data-squish-mode="effects"><button type="button" data-effects-choice="off" data-squish-target="off" aria-pressed="true">Off</button><button type="button" data-effects-choice="on" data-squish-target="on" aria-pressed="false">On</button></div>
               </div>
               <p class="preferences-help" data-preferences-help>Turn off the animated highway to save graphics power.</p>
             </fieldset>
-            <fieldset><legend data-preferences-appearance>Appearance</legend><div class="preferences-options" data-squish-key="visa-public-theme" data-squish-mode="theme"><button type="button" data-theme-choice="light" aria-pressed="false">Light</button><button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button><button type="button" data-theme-choice="system" aria-pressed="true">System</button></div></fieldset>
+            <fieldset class="preferences-appearance"><legend id="visa-appearance-label" data-preferences-appearance>Appearance</legend>
+              <div class="preferences-options" data-squish-key="visa-public-theme" data-squish-mode="theme"><button type="button" data-theme-choice="light" aria-pressed="false">Light</button><button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button><button type="button" data-theme-choice="system" aria-pressed="true">System</button><button type="button" data-theme-choice="automatic" aria-pressed="false">Automatic</button></div>
+              <div class="preferences-mobile-appearance" role="group" aria-labelledby="visa-appearance-label"><button type="button" data-theme-choice="light" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-pref-sun"/></svg><span data-theme-label>Light</span></button><button type="button" data-theme-choice="dark" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-pref-moon"/></svg><span data-theme-label>Dark</span></button><button type="button" data-theme-choice="system" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-pref-monitor"/></svg><span data-theme-label>System</span></button><button type="button" data-theme-choice="automatic" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-pref-clock"/></svg><span data-theme-label>Automatic</span></button></div>
+              <p class="preferences-help" data-appearance-help>Follows your device appearance settings.</p>
+            </fieldset>
           </div>
         </div>
         <div class="visa-account-menu" id="public-account-menu"><a class="portal-link" href="./portal.html" data-i18n="portal">Sign in</a></div>

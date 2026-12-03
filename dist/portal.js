@@ -225,7 +225,7 @@ async function refreshPermissions(denied=false){
   if(changed||denied||permissionDenied){
    const view=state.view;resetWorkspace();await loadWorkspace(view);toast('permissionChanged','warning');
   }else if(state.profile){
-   state.user=identity.data.user;renderAccountIdentity();
+   state.user=identity.data.user;renderAccountIdentity();void profileAvatar.refresh();
   }
  }catch(error){if(generation===state.generation&&(denied||permissionDenied||error?.code==='42501'||[401,403].includes(error?.status))){resetWorkspace();feedback('#auth-notice','permissionChanged',true)}}
  finally{permissionRefreshing=false;permissionDenied=false}

@@ -4,6 +4,13 @@ export {renderAvatar};
 const legacyBucket = 'gary-visa-avatars';
 const bucket = managedAvatarBucket('visa');
 
+export function visaAvatarChannel(win, onChange) {
+  if (typeof win.BroadcastChannel !== 'function') return null;
+  const channel = new win.BroadcastChannel('gary-visa-profile-photo');
+  channel.addEventListener('message', onChange);
+  return channel;
+}
+
 export async function readVisaAvatarReferences(db, ids) {
   const references = await readAvatarReferences(db, 'visa', ids);
   return new Map(ids.map(id => {
@@ -29,6 +36,8 @@ export function createProfileAvatar({db, doc, t, name, notify, onPhotoChange}) {
     },
     savePhoto: (owner, version, body) => saveProfilePhoto(db, 'visa', owner, version, body, {ownerHeader: 'x-visa-avatar-owner'}),
     onPhotoChange(url) { picture = url; paint(); onPhotoChange?.(url); },
+    onCommit() { channel?.postMessage(null); },
   });
+  const channel = visaAvatarChannel(doc.defaultView, () => void editor.refresh());
   return {...editor, render() { editor.render(); paint(); }};
 }
