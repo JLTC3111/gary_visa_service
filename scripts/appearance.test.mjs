@@ -59,6 +59,31 @@ test('mobile preferences put Language then Appearance below the heading and reta
   } finally { h.dom.window.close(); }
 });
 
+test('mobile effects stay off and disabled while the saved desktop choice survives resizing', () => {
+  for (const saved of ['on', 'off']) {
+    const h = environment({ mobile: true, language: true, squish: true, stored: { 'gary-visa-effects': saved } });
+    try {
+      const row = h.panel.querySelector('.preferences-effects-row');
+      const effects = row.querySelector('[role=switch]');
+      const fallback = [...row.querySelectorAll('[data-effects-choice]')];
+      assert.equal(h.w.garyVisaPreferences.effects, false);
+      assert.equal(effects.disabled, true);
+      assert.equal(effects.getAttribute('aria-checked'), 'false');
+      assert.ok(fallback.every(button => button.disabled));
+      effects.click();
+      h.w.setGaryVisaEffects(saved !== 'on');
+      assert.equal(h.w.localStorage.getItem('gary-visa-effects'), saved);
+
+      const media = h.queries.get('(max-width: 760px)');
+      media.matches = false;
+      media.listeners.forEach(listener => listener());
+      assert.equal(effects.disabled, false);
+      assert.equal(effects.getAttribute('aria-checked'), String(saved === 'on'));
+      assert.ok(fallback.every(button => !button.disabled));
+    } finally { h.dom.window.close(); }
+  }
+});
+
 test('Squish Switch uses Visa’s existing preferences, localized accessible state and reduced motion', () => {
   const h = environment({ language: true, reduce: true, squish: true });
   try {

@@ -6,6 +6,7 @@ const preferencesRoot = document.querySelector('.visa-preferences');
 const panel = document.getElementById('visa-preferences-panel');
 const trigger = document.getElementById('visa-preferences-trigger');
 const mobilePreferences = matchMedia('(max-width: 760px)');
+const mobileEffectsHelp = { en: 'Visual effects are off on mobile.', vi: 'Hiệu ứng đã tắt trên thiết bị di động.' };
 const languageRow = panel?.querySelector('.preferences-language-row');
 const switchGroup = languageRow?.closest('fieldset');
 const appearanceGroup = panel?.querySelector('[data-preferences-appearance]')?.closest('fieldset');
@@ -44,13 +45,15 @@ function renderEffectsGuidance() {
   if (!available) clearPlaybackFeedback();
 }
 function renderPreferences() {
-  const t = copy[document.documentElement.lang === 'vi' ? 'vi' : 'en'];
+  const locale = document.documentElement.lang === 'vi' ? 'vi' : 'en';
+  const t = copy[locale];
   const preferences = window.garyVisaPreferences;
   trigger?.setAttribute('aria-label', t.preferences);
   document.querySelectorAll('[data-preferences-title]').forEach(node => node.textContent = t.preferences);
   document.querySelectorAll('[data-close-preferences]').forEach(node => node.setAttribute('aria-label', t.close));
   const switchGroupLabel = mobilePreferences.matches ? t.effects : t.switches;
-  for (const [key, value] of [['switches', switchGroupLabel], ['language', t.language], ['appearance', t.theme], ['effects', t.effects], ['help', t.help]]) {
+  const effectsHelp = preferences.effectsDisabled ? mobileEffectsHelp[locale] : t.help;
+  for (const [key, value] of [['switches', switchGroupLabel], ['language', t.language], ['appearance', t.theme], ['effects', t.effects], ['help', effectsHelp]]) {
     document.querySelectorAll(`[data-preferences-${key}]`).forEach(node => node.textContent = value);
   }
   document.querySelectorAll('[data-lang]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.lang === (document.documentElement.lang === 'vi' ? 'vi' : 'en'))));
@@ -60,6 +63,7 @@ function renderPreferences() {
   });
   document.querySelectorAll('[data-effects-choice]').forEach(button => {
     button.textContent = t[button.dataset.effectsChoice];
+    button.disabled = preferences.effectsDisabled;
     button.setAttribute('aria-pressed', String((button.dataset.effectsChoice === 'on') === preferences.effects));
   });
   document.querySelectorAll('[data-open-preferences="effects"]').forEach(button => button.textContent = t.shortcut);
@@ -95,7 +99,7 @@ function openPreferences(source) {
   panel.hidden = false;
   panel.inert = false;
   document.querySelectorAll('[data-open-preferences]').forEach(button => button.setAttribute('aria-expanded', 'true'));
-  const first = source.dataset.openPreferences === 'effects'
+  const first = source.dataset.openPreferences === 'effects' && !window.garyVisaPreferences.effectsDisabled
     ? panel.querySelector('[data-squish-mode="effects"] .squish-switch') || panel.querySelector('[data-effects-choice][aria-pressed="true"]')
     : panel.querySelector('.preferences-language .squish-switch') || panel.querySelector('[data-lang][aria-pressed="true"]');
   first?.focus({ preventScroll: true });

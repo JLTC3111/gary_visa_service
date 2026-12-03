@@ -328,13 +328,15 @@ export function mountSquishSwitches(doc = document) {
       }
       const vi = doc.documentElement.lang === 'vi';
       const effects = mode === 'effects';
-      const effectsEnabled = doc.defaultView.garyVisaPreferences?.effects ?? (on?.getAttribute('aria-pressed') === 'true');
+      const preferences = doc.defaultView.garyVisaPreferences;
+      const effectsEnabled = preferences?.effects ?? (on?.getAttribute('aria-pressed') === 'true');
+      const effectsDisabled = effects ? preferences?.effectsDisabled : undefined;
       const checked = effects ? effectsEnabled : vi;
-      button.disabled = toggle?.disabled ?? Boolean(checked ? off?.disabled : on?.disabled);
+      button.disabled = effectsDisabled ?? toggle?.disabled ?? Boolean(checked ? off?.disabled : on?.disabled);
       present(checked, effects ? {
         labels: vi ? ['Tắt', 'Bật'] : ['Off', 'On'],
         label: vi ? 'Hiệu ứng' : 'Visual effects',
-        title: vi ? (checked ? 'Tắt hiệu ứng' : 'Bật hiệu ứng') : (checked ? 'Turn effects off' : 'Turn effects on')
+        title: effectsDisabled ? '' : vi ? (checked ? 'Tắt hiệu ứng' : 'Bật hiệu ứng') : (checked ? 'Turn effects off' : 'Turn effects on')
       } : languagePresentation(vi));
     }
   }
