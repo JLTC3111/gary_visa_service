@@ -192,13 +192,40 @@ html[data-visa-portal=staff] .portal-header .gary-apps-menu-panel{width:min(27.5
   html[data-visa-portal=staff] .portal-body[data-role=staff] .portal-header .wordmark-label{
     margin-inline-start:.65em;font-size:.3em;letter-spacing:.14em;
   }
-  .portal-preferences-language-controls{display:grid;align-items:start;width:100%;min-width:0}
+  .portal-body[data-role=staff] .portal-preferences-language:not([hidden]){
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;
+    gap:clamp(.25rem,1.5cqi,.375rem) clamp(.5rem,3cqi,.75rem);
+    padding-block-end:clamp(.375rem,2cqi,.625rem);font-size:clamp(.75rem,4.6cqi,.875rem);
+  }
+  .portal-preferences-language [data-portal-apps-label]{justify-self:end;text-align:end}
+  .portal-preferences-language-controls{grid-column:1 / -1;display:grid;align-items:start;width:100%;min-width:0}
   .portal-preferences-language-controls > *{grid-area:1 / 1}
   .portal-preferences-language-controls > [data-squish-key]{justify-self:start;z-index:1}
+  .portal-preferences-language-controls > [data-gary-apps=header]{display:block;min-width:0}
   .portal-preferences-language-controls > [data-gary-apps=header] .gary-apps-menu{display:block;width:100%}
-  .portal-preferences-language-controls .gary-apps-menu > summary{margin-inline-start:auto}
+  html[data-visa-portal=staff] .portal-preferences-language-controls .gary-apps-menu > summary{
+    margin-inline-start:auto;inline-size:clamp(3.75rem,22cqi,4.5rem);block-size:44px;border-radius:8px;
+  }
+  html[data-visa-portal=staff] .portal-preferences-language-controls .gary-apps-menu > summary > .gary-apps-chevron{display:block}
   html[data-visa-portal=staff] .portal-preferences-language-controls .gary-apps-menu-panel{
     position:static;inset:auto;width:100%;max-height:none;margin-block-start:8px;box-shadow:none;
   }
+  .portal-body[data-role=staff] .portal-preferences-panel [data-squish-key][data-squish-ready] > .squish-switch{
+    --ss-height:44px;--ss-inset:3px;border-radius:8px;
+  }
+  .portal-body[data-role=staff] .portal-preferences-language-controls [data-squish-ready] > #portal-language{
+    /* Two equal segments with the existing height-based thumb and drag travel. */
+    --ss-width:calc((var(--ss-height) - var(--ss-inset)) * 2);
+    font-size:clamp(.75rem,4.5cqi,.8125rem);
+  }
+  .portal-body[data-role=staff] .portal-preferences-panel .squish-switch__track{border-radius:8px}
+  .portal-body[data-role=staff] .portal-preferences-panel .squish-switch__options > span{
+    display:grid;place-items:center;width:100%;height:100%;border-radius:5px;
+  }
+  .portal-body[data-role=staff] .portal-preferences-panel .squish-switch__thumb{border-radius:5px}
+  .portal-body[data-role=staff] .portal-preferences-panel #portal-language .squish-switch__options{
+    inset:var(--ss-inset);font-size:inherit;
+  }
+  .portal-body[data-role=staff] .portal-preferences-panel #portal-language .squish-switch__thumb{font-size:inherit}
 }
 @media(prefers-reduced-motion:reduce){html:is([data-visa-portal=staff],[data-visa-profile]) .portal-body .loading-mark{animation:none}}

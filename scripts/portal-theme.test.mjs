@@ -47,8 +47,12 @@ test('the compact staff header moves the language and Shared Apps controls into 
   });
   assert.equal(button.closest('.portal-preferences-panel'),panel);
   const languageRow=panel.querySelector('.portal-preferences-language');
+  const appsLabel=languageRow.querySelector('[data-portal-apps-label]');
   assert.deepEqual([...languageRow.querySelector('.portal-preferences-language-controls').children],[button.parentElement,apps]);
-  assert.deepEqual([...tools.children].slice(0,3),[menu,account,trigger.parentElement]);
+  assert.deepEqual([...tools.children].filter(node=>[account,trigger.parentElement,menu].includes(node)),[account,trigger.parentElement,menu]);
+  assert.equal(tools.lastElementChild,menu);
+  assert.equal(appsLabel.hidden,false);
+  assert.equal(appsLabel.textContent,'Shared Apps');
   assert.equal(h.d.querySelector('.visa-mobile-nav-drawer [data-gary-apps]'),null);
   assert.equal(panel.querySelector('.portal-preferences-heading').nextElementSibling,languageRow);
   assert.equal(languageRow.nextElementSibling.tagName,'FIELDSET');
@@ -57,6 +61,7 @@ test('the compact staff header moves the language and Shared Apps controls into 
   trigger.click();assert.equal(h.d.activeElement,button);button.click();
   assert.deepEqual(locales,['vi']);
   assert.equal(panel.querySelector('[data-portal-language-label]').textContent,'Ngôn ngữ');
+  assert.equal(appsLabel.textContent,'Ứng dụng chung');
   assert.equal(button.getAttribute('aria-checked'),'true');
   assert.equal(panel.hidden,false);
   h.w.innerWidth=901;h.w.dispatchEvent(new h.w.Event('resize'));
@@ -65,6 +70,7 @@ test('the compact staff header moves the language and Shared Apps controls into 
   assert.equal(apps.nextElementSibling,trigger.parentElement);
   assert.equal(account.previousElementSibling,button.parentElement);
   assert.equal(panel.querySelector('.portal-preferences-language').hidden,true);
+  assert.equal(appsLabel.hidden,true);
   assert.equal(h.d.activeElement,button);
   h.w.innerWidth=900;h.w.dispatchEvent(new h.w.Event('resize'));
   assert.equal(button.closest('.portal-preferences-panel'),panel);

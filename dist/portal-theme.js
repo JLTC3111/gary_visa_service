@@ -5,6 +5,7 @@ const words = {
     close: 'Close preferences',
     appearance: 'Appearance',
     language: 'Language',
+    sharedApps: 'Shared Apps',
     help: 'Auto uses light from 6 AM to 6 PM local time.',
     light: 'Light',
     dark: 'Dark',
@@ -19,6 +20,7 @@ const words = {
     close: 'Đóng tùy chọn',
     appearance: 'Giao diện',
     language: 'Ngôn ngữ',
+    sharedApps: 'Ứng dụng chung',
     help: 'Tự động dùng giao diện sáng từ 6:00 đến 18:00 theo giờ địa phương.',
     light: 'Sáng',
     dark: 'Tối',
@@ -40,6 +42,7 @@ export function mountPortalTheme(doc = document) {
   const closeButton = doc.querySelector('[data-portal-preferences-close]');
   const languageSlot = panel?.querySelector('.portal-preferences-language');
   const languageControls = languageSlot?.querySelector('.portal-preferences-language-controls');
+  const appsLabel = languageSlot?.querySelector('[data-portal-apps-label]');
   const languageButton = doc.getElementById('portal-language');
   const languageSwitch = languageButton?.parentElement;
   const languageHome = languageSwitch?.parentElement;
@@ -73,6 +76,7 @@ export function mountPortalTheme(doc = document) {
   }
   function placeStaffControls(inPreferences) {
     if (!headerActions || !languageControls || !group) return;
+    if (appsLabel) appsLabel.hidden = !inPreferences || !sharedApps;
     const appsTarget = inPreferences ? languageControls : headerActions;
     if (sharedApps && sharedApps.parentElement !== appsTarget) {
       const focused = sharedApps.contains(doc.activeElement);
@@ -150,6 +154,7 @@ export function mountPortalTheme(doc = document) {
     if (help) help.textContent = t.help;
     const languageLabel = languageSlot?.querySelector('[data-portal-language-label]');
     if (languageLabel) languageLabel.textContent = t.language;
+    if (appsLabel) appsLabel.textContent = t.sharedApps;
     if (control) {
       doc.querySelector('[data-portal-appearance-label]').textContent = t.appearance;
       control.setAttribute('aria-label', t.appearance);
