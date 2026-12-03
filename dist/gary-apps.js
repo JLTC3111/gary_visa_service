@@ -85,6 +85,16 @@ function icon(name, size, className) {
   return svg;
 }
 
+function directoryIcon(name, size, className) {
+  const svg = icon(name, size, className);
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  return svg;
+}
+
 function text(key, tag = 'span') {
   const node = document.createElement(tag);
   node.dataset.gary = key;
@@ -124,7 +134,7 @@ function directoryHref(appId, path, locale) {
 
 function directoryLink(appId, path, ...children) {
   const link = appLink(appId, path);
-  link.prepend(...children, icon(appId === currentApp ? 'right' : 'upRight', 15, 'gary-app-direction'));
+  link.prepend(...children, directoryIcon(appId === currentApp ? 'right' : 'upRight', 15, 'gary-app-direction'));
   directoryLinks.push({link, appId, path});
   return link;
 }
@@ -143,13 +153,13 @@ function brandIcon(appId, size) {
 }
 
 function renderDirectory() {
-  const eyebrow = element('span', 'gary-apps-eyebrow', icon('grid', 15), text('network'));
+  const eyebrow = element('span', 'gary-apps-eyebrow', directoryIcon('grid', 15), text('network'));
   const title = text('directoryTitle', 'h2');
   title.id = 'gary-services-title';
   const heading = element('header', 'gary-apps-heading', element('div', '', eyebrow, title), text('directoryIntro', 'p'));
 
   const shortcuts = element('nav', 'gary-apps-goals', ...goals.map(goal => {
-    const mark = goal.icon ? icon(goal.icon, 18) : brandIcon(goal.app, 20);
+    const mark = goal.icon ? directoryIcon(goal.icon, 18) : brandIcon(goal.app, 20);
     const link = directoryLink(goal.app, goal.path, mark, text(goal.label));
     link.className = `gary-app-${goal.app}`;
     return link;
