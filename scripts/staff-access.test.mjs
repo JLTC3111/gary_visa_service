@@ -1,3 +1,4 @@
+import { confirmAction } from './hold-to-confirm-test-input.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -403,9 +404,9 @@ test('Team Access confirms removal and tells staff to reassign active cases firs
   assert.equal(h.doc.activeElement,more);
   more.click();h.$('#staff-access-search').focus();
   assert.equal(menu.hasAttribute('inert'),true);
-  const revoke=()=>{h.action(ids.staff,'more').click();h.action(ids.staff,'remove').click();};
+  const revoke=()=>{h.action(ids.staff,'more').click();confirmAction(h.action(ids.staff,'remove'));};
   h.dom.window.confirm=prompt=>{assert.match(prompt,/Gary Visa.*records will be kept/);assert.match(prompt,/Chi Staff/);return false;};
-  revoke();assert.equal(h.rpcs('gary_remove_staff_member').length,0);
+  revoke();await settle();assert.equal(h.rpcs('gary_remove_staff_member').length,0);
   h.dom.window.confirm=()=>true;revoke();await settle();
   assert.deepEqual(h.rpcs('gary_remove_staff_member'),[{p_user_id:ids.staff,p_expected_operations_role:'staff',p_expected_cms_role:null}]);
   assert.match(h.$('#staff-access-notice').textContent,/Reassign this person’s active cases/);

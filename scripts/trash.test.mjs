@@ -1,3 +1,4 @@
+import { confirmAction } from './hold-to-confirm-test-input.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -10,7 +11,9 @@ const record=(index,category='case')=>({id:'record-'+index,category,kind:categor
  title_en:index===0?'<img src=x>':'Record '+index,title_vi:'Hồ sơ '+index,version:category==='cms'||category==='article'?8:null,
  deleted_at:'2026-11-16T06:00:00Z',deleted_by_name:'Fixture administrator',previous_status:category==='case'?'processing':category==='contact'?'lead':'published'});
 async function setup({rows=[record(0),record(1,'contact'),record(2,'cms')],rpc,storage,staff=true,owner=false,kinds}={}){
- const dom=new JSDOM(await readFile(new URL('../dist/portal.html',import.meta.url),'utf8'),{url:'https://visa.garyhome.vn/portal.html'}),doc=dom.window.document,calls=[],notices=[];let allowed=staff;
+ const dom=new JSDOM(await readFile(new URL('../dist/portal.html',import.meta.url),'utf8'),{url:'https://visa.garyhome.vn/portal.html',pretendToBeVisual:true}),doc=dom.window.document,calls=[],notices=[];let allowed=staff;
+ doc.getElementById('workspace').hidden=false;
+ doc.getElementById('trash-view').hidden=false;
  const db={storage,rpc:async(name,args)=>{
   calls.push({name,args});const result=await rpc?.(name,args);if(result)return result;
   if(name==='gary_trash_directory'){
@@ -85,12 +88,13 @@ test('permanent deletion keeps a failed case in Trash until Storage and the back
  try{
   await h.controller.enter();h.dom.window.confirm=()=>false;
   h.doc.querySelector('.trash-permanent').click();await flush();assert.equal(confirmations,0);
-  h.dom.window.confirm=()=>true;h.doc.querySelector('.trash-permanent').click();await flush();
+  confirmAction(h.doc.querySelector('.trash-permanent'));await flush();assert.equal(confirmations,0);
+  h.dom.window.confirm=()=>true;confirmAction(h.doc.querySelector('.trash-permanent'));await flush();
   assert.equal(confirmations,1);assert.equal(storageCalls,1);assert.deepEqual(h.notices,[]);
   assert.equal(h.doc.querySelectorAll('.trash-record').length,2);
   assert.equal(h.doc.querySelector('.trash-restore').disabled,true);
   assert.match(h.doc.querySelector('#trash-notice').textContent,/could not be confirmed/);
-  fail=false;h.doc.querySelector('.trash-permanent').click();await flush();
+  fail=false;confirmAction(h.doc.querySelector('.trash-permanent'));await flush();
   assert.equal(confirmations,3);assert.equal(storageCalls,2);
   assert.deepEqual(h.notices,['recordPermanentlyDeleted']);
   assert.equal(h.doc.querySelectorAll('.trash-record').length,1);
@@ -107,7 +111,7 @@ test('a Storage success response alone cannot remove a case from Trash',async()=
   }
  });
  try{
-  await h.controller.enter();h.dom.window.confirm=()=>true;h.doc.querySelector('.trash-permanent').click();await flush();
+  await h.controller.enter();h.dom.window.confirm=()=>true;confirmAction(h.doc.querySelector('.trash-permanent'));await flush();
   assert.equal(storageCalls,1);assert.equal(checks,2);assert.deepEqual(h.notices,[]);
   assert.equal(h.doc.querySelectorAll('.trash-record').length,1);
   assert.match(h.doc.querySelector('#trash-notice').textContent,/could not be confirmed/);
@@ -126,7 +130,7 @@ test('CMS Admin can purge an eligible article while a held article stays availab
   const actions=h.doc.querySelectorAll('.trash-permanent');
   assert.equal(actions[1].disabled,true);
   assert.equal(h.doc.querySelectorAll('.trash-restore')[1].disabled,false);
-  actions[0].click();await flush();
+  confirmAction(actions[0]);await flush();
   assert.deepEqual(h.notices,['recordPermanentlyDeleted']);
   assert.equal(h.doc.querySelectorAll('.trash-record').length,1);
   assert.match(h.doc.querySelector('#trash-list').textContent,/Record 3.*retention hold/s);

@@ -1,3 +1,4 @@
+import { HoldToArchive, HoldToDelete, HoldToPublish } from '../hold-to-confirm.js';
 import { attachEditorWorkspace } from '../editor-workspace/index.js';
 import { showActionToast } from '../action-toast.js';
 import { isConflictResponse } from '../conflict-response.js';
@@ -64,7 +65,7 @@ export function mountCms(root, options) {
     if (!disposed) showActionToast(doc, message, {language});
   }
   const canManageMedia = () => capabilities.manage_media === true;
-  function ask(title, message, { variant = 'confirm', opener = doc.activeElement } = {}) {
+  function ask(title, message, { variant = 'confirm', opener = doc.activeElement, hold } = {}) {
     if (disposed || finishConfirmation) return Promise.resolve(false);
     const dialog = doc.createElement('dialog');
     dialog.className = 'cms-confirm-dialog';
@@ -82,9 +83,11 @@ export function mountCms(root, options) {
         if (opener?.isConnected) opener.focus({preventScroll: true});
         resolve(confirmed);
       };
+      if (hold) hold(dialog.querySelector('[data-cms-answer="confirm"]'), { language, onConfirm: () => finishConfirmation?.(true) });
       dialog.addEventListener('click', event => {
         const answer = event.target.closest('[data-cms-answer]');
-        if (answer) finishConfirmation?.(answer.dataset.cmsAnswer === 'confirm');
+        if (answer?.dataset.cmsAnswer === 'cancel') finishConfirmation?.(false);
+        else if (answer && !hold) finishConfirmation?.(true);
       });
       dialog.addEventListener('cancel', event => { event.preventDefault(); finishConfirmation?.(false); });
       root.append(dialog);
@@ -583,7 +586,8 @@ export function mountCms(root, options) {
       syncAutomaticSlug();
       if (['publish', 'review'].includes(action) && showIssues(validateEntry(draft, collection(), true))) return;
       const editing = draft;
-      if (action !== 'review' && (!await ask(t(action), t(`${action}Confirm`), {variant: action === 'archive' ? 'archive' : 'confirm', opener}) || disposed || draft !== editing)) return;
+      const hold = action === 'archive' ? HoldToArchive : isArticle() ? HoldToPublish : undefined;
+      if (action !== 'review' && (!await ask(t(action), t(`${action}Confirm`), {variant: action === 'archive' ? 'archive' : 'confirm', opener, hold}) || disposed || draft !== editing)) return;
       const nextStatus = action === 'publish' ? 'published' : action === 'archive' ? 'archived' : 'review';
       return mutate(() => adapter.transition(editing.id, nextStatus, {expectedVersion: editing.version}), {
         status: nextStatus, cover: collection().coverValue?.(editing.data.image_url),
@@ -604,7 +608,7 @@ export function mountCms(root, options) {
       const item = media[Number(target.dataset.index)];
       if (!item || busy || !canManageMedia()) return;
       if (action === 'finish-media' && adapter.finishMedia) return changeMedia(() => adapter.finishMedia(item), t('mediaSaved'), target);
-      if (action === 'remove-media' && adapter.removeMedia && await ask(t('removeMedia'), t('mediaRemoveConfirm'), {variant: 'danger-primary', opener}) && !disposed) {
+      if (action === 'remove-media' && adapter.removeMedia && await ask(t('removeMedia'), t('mediaRemoveConfirm'), {variant: 'danger-primary', opener, hold: HoldToDelete}) && !disposed) {
         return changeMedia(() => adapter.removeMedia(item.id), t('mediaRemoved'), target, true);
       }
     }

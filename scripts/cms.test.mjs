@@ -1,3 +1,4 @@
+import { confirmAction } from './hold-to-confirm-test-input.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -184,7 +185,7 @@ test('agency media adapter reserves before upload and checks Storage state after
 });
 
 test('article editor previews and replaces covers; media metadata is bilingual and Publisher controls stay read-only',async()=>{
- const {window}=new JSDOM('<div id="cms"></div>',{url:'https://visa.garyhome.vn/'});
+ const {window}=new JSDOM('<div id="cms"></div>',{url:'https://visa.garyhome.vn/',pretendToBeVisual:true});
  bindFeedbackDom(window);
  const root=window.document.getElementById('cms');
  window.confirm=()=>true;
@@ -251,7 +252,7 @@ test('article editor previews and replaces covers; media metadata is bilingual a
   submit('[data-cms-upload]');await settle();
   assert.equal(writes.at(-1).metadata.publicConfirmed,true);
   select('[data-action=remove-media]').click();await settle();
-  select('[data-cms-answer=confirm]').click();await settle();
+  confirmAction(select('[data-cms-answer=confirm]'));await settle();
   assert.equal(select('.cms-media-grid').children.length,1);
   role='publisher';siteOwner=false;await cms.refresh();
   assert.equal(select('[data-action=media]'),null);
@@ -280,7 +281,7 @@ test('news articles derive a page address from the title and other entries still
 });
 
 test('new article editor has no page-address field and saves the title address',async()=>{
- const {window}=new JSDOM('<div id="cms"></div>',{url:'https://visa.garyhome.vn/'});
+ const {window}=new JSDOM('<div id="cms"></div>',{url:'https://visa.garyhome.vn/',pretendToBeVisual:true});
  bindFeedbackDom(window);
  const root=window.document.getElementById('cms'),saves=[];
  const adapter={
@@ -333,7 +334,7 @@ test('new article saves avoid an occupied title address and existing articles ke
 });
 
 test('article cover changes follow reserve, save, review and publish while keeping the old live snapshot',async()=>{
- const dom=new JSDOM('<main></main>',{url:newsOrigin});
+ const dom=new JSDOM('<main></main>',{url:newsOrigin,pretendToBeVisual:true});
  const {window}=dom,root=window.document.querySelector('main');
  bindFeedbackDom(window);
  window.confirm=()=>assert.fail('Article actions must use the CMS confirmation dialog');
@@ -397,7 +398,7 @@ test('article cover changes follow reserve, save, review and publish while keepi
  const save=()=>click('[data-cms-editor] button[type=submit]');
  const review=()=>click('[data-gw-actions] [data-action=review]');
  const publish=()=>click('[data-gw-actions] [data-action=publish]');
- const answer=value=>click(`.cms-confirm-dialog [data-cms-answer="${value}"]`);
+ const answer=async value=>{confirmAction(find(`.cms-confirm-dialog [data-cms-answer="${value}"]`));await settle();};
  const toast=()=>[...window.document.querySelectorAll('[data-success-message]')].map(node=>node.textContent).join(' ');
  const selectCover=value=>{const select=find('[data-cover-select]');select.value=value;select.dispatchEvent(new window.Event('change',{bubbles:true}));};
  try{
@@ -432,7 +433,11 @@ test('article cover changes follow reserve, save, review and publish while keepi
   await review();
   assert.equal(live.data.image_url,url(oldPath));
   const version=working.version;
-  await publish();await answer('cancel');
+  await publish();
+  find('.cms-confirm-dialog [data-cms-answer="confirm"]').click();
+  assert.equal(find('.cms-confirm-dialog').open,true);
+  assert.equal(requests.filter(request=>request.args?.p_status==='published').length,0);
+  await answer('cancel');
   assert.equal(working.version,version);
   assert.equal(requests.filter(request=>request.args?.p_status==='published').length,0);
   publishOutcome='unavailable';

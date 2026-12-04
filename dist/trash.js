@@ -1,3 +1,4 @@
+import { HoldToDelete } from './hold-to-confirm.js';
 import {workspaceUI} from './workspace-ui.js';
 import {isConflictResponse} from './conflict-response.js';
 
@@ -65,7 +66,8 @@ export function createTrash({db,doc,t,isStaff,isOwner=()=>false,kinds=()=>['case
   restore.disabled=state.busy||record.purge_started;
   const actions=el('div',{class:'trash-record-actions'},restore);
   if(canPurge){
-   const remove=button(t(record.purge_started?'trashRetryPermanent':'trashPermanentAction'),()=>void purgeRecord(record),'pagination-button trash-permanent');
+   const remove=el('button',{type:'button',class:'pagination-button trash-permanent',title:t(record.purge_started?'trashRetryPermanent':'trashPermanentAction')});
+   HoldToDelete(remove,{onConfirm:()=>purgeRecord(record),hasWarning:true});
    remove.dataset.buttonVariant='danger';
    remove.disabled=state.busy||Boolean(record.purge_blocker);
    if(blocker){

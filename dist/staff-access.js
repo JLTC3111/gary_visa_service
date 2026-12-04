@@ -1,3 +1,4 @@
+import { HoldToRevoke } from './hold-to-confirm.js';
 import {workspaceUI} from './workspace-ui.js';
 import {isConflictResponse} from './conflict-response.js';
 import {initFormControls} from './form-controls.js';
@@ -228,6 +229,8 @@ export function createStaffAccess({
   const editable=canEdit(member),removable=Boolean(member.manage_membership);
   const editLabel=t('staffEditAccess').replace('{name}',()=>name);
   const moreLabel=t('staffMoreActions').replace('{name}',()=>name);
+  const revoke=removable?el('button',{type:'button','data-staff-action':'remove'}):null;
+  if(revoke)HoldToRevoke(revoke,{onConfirm:staffAction,hasWarning:true});
   const editAttrs={type:'button','data-staff-action':'edit','aria-label':editLabel,title:editLabel,'aria-haspopup':'dialog','aria-controls':drawer.id,disabled:blocked()?'':null};
   const actions=editable||removable?el('div',{class:'staff-access-row-actions'},[
    editable?el('button',{...editAttrs,class:'button button-small staff-access-edit-desktop','data-button-variant':'edit'},t('staffEdit')):null,
@@ -237,7 +240,7 @@ export function createStaffAccess({
      disabled:blocked()?'':null},el('span',{'aria-hidden':'true'},'⋮')),
     el('div',{id:menuId,class:'staff-access-menu-panel',inert:'','aria-hidden':'true'},[
      editable?el('button',{...editAttrs,class:'staff-access-edit-menu'},compactCopy().staffEditAccess):null,
-     removable?el('button',{type:'button','data-staff-action':'remove'},t('staffRemove')):null
+     revoke
     ].filter(Boolean))
    ])
   ]):null;
@@ -501,7 +504,11 @@ export function createStaffAccess({
 
  function listAction(event){
   const button=event.target.closest('[data-staff-action]');
-  if(!button||!canAct())return;
+  if(button&&!button.hasAttribute('data-hold-to-confirm'))void staffAction(button);
+ }
+
+ function staffAction(button){
+  if(!canAct())return;
   const member=state.members.find(item=>item.user_id===button.closest('[data-staff-member]')?.dataset.staffMember);
   if(!member)return;
   const action=button.dataset.staffAction;
@@ -513,7 +520,7 @@ export function createStaffAccess({
   else if(action==='remove'&&member.manage_membership&&state.menu?.panel.contains(button)){
    closeMenu(true);
    if(doc.defaultView.confirm(t('staffRemoveConfirm')+'\n\n'+memberName(member))){
-    void mutate('remove','gary_remove_staff_member',expected(member),'staffRemoved');
+    return mutate('remove','gary_remove_staff_member',expected(member),'staffRemoved');
    }
   }
  }
