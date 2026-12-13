@@ -164,6 +164,7 @@ function setScreen(name){
  updateDocumentTitle();
 }
 function resetWorkspace(){
+ caseDrafts.clear();activeDraftKey=null;
  delete document.body.dataset.visaView;
  $('#application-kind-filter').value='';
  caseStats={};clearCounterValues(document,caseStatIds);
@@ -365,15 +366,83 @@ $('#request-form').addEventListener('submit',async event=>{
  await busy(form,async()=>{try{const fields=Object.fromEntries(new FormData(form));for(const key of Object.keys(fields))fields[key]=String(fields[key]).trim();if([...fields.subject].length<3||!/[\p{L}\p{N}]/u.test(fields.subject)||/[\u0000-\u001f\u007f]/u.test(fields.subject)){feedback('#request-notice','applicationSubjectInvalid',true);form.elements.subject.focus();return}if(!editing)fields.request_confirmed=$('#request-intent').checked;const query=editing?db.from('gary_applications').update(fields).eq('id',editing):db.from('gary_applications').insert(fields);const application=unwrap(await query.select().single());closeDialog($('#request-dialog'));form.reset();if(!editing)state.page=0;toast(editing?'applicationUpdated':'applicationCreated');await refreshApplications();await openCase(application.id)}catch(error){feedback('#request-notice',errorKey(error),true)}});
 });
 
+// A single dialog serves every case. Only keep text for the current workspace.
+const caseDrafts=new Map();
+let activeDraftKey=null,caseRequest=0;
+function switchCaseDraft(id){
+ const key=state.user.id+':'+id;
+ if(activeDraftKey===key)return;
+ const message=$('#message-body'),note=$('#note-body');
+ if(activeDraftKey){
+  if(message.value||note.value)caseDrafts.set(activeDraftKey,{message:message.value,note:note.value});
+  else caseDrafts.delete(activeDraftKey);
+ }
+ activeDraftKey=key;
+ const draft=caseDrafts.get(key);
+ message.value=draft?.message??'';
+ note.value=operations()?draft?.note??'':'';
+ caseDrafts.delete(key);
+ $('#document-form').reset();
+}
+function caseIsCurrent(id,generation){
+ return generation===state.generation&&id===state.caseId;
+}
 async function openCase(id){
+ switchCaseDraft(id);
+ $('#case-more-documents').hidden=$('#case-more-notes').hidden=$('#retry-case-refresh').hidden=true;
  state.caseId=id;state.currentCase=null;state.caseData=null;$('#case-title').textContent=t('detailLoading');$('#case-reference').textContent=reference(id);$('#case-details').textContent='';$('#case-service').textContent='';$('#case-status').replaceChildren();$('#case-customer').replaceChildren();$('#case-events').replaceChildren();$('#case-message-list').replaceChildren();$('#case-document-list').replaceChildren();$('#case-note-list').replaceChildren();$('#case-intake-form').hidden=true;$('#staff-status-form').hidden=true;$('#edit-application').hidden=true;$('#cancel-application').hidden=true;$('#trash-case').hidden=true;$('#case-trash-hint').hidden=true;$('#case-assignee-field').hidden=true;$('#tab-notes').hidden=!operations();feedback('#case-feedback','');showTab('overview');showDialog($('#case-dialog'));
  try{await refreshCase(id)}catch(error){feedback('#case-feedback',errorKey(error),true)}
 }
+const casePageSize=100;
+async function caseHistory(id,kind,before){
+ const documents=kind==='documents';
+ const columns=documents?'id,file_name,size_bytes,object_path,created_at':'id,staff_id,body,created_at';
+ const query=db.from(documents?'gary_documents':'gary_staff_notes').select(columns,{count:'exact'})
+  .eq('application_id',id).order('created_at',{ascending:false}).order('id',{ascending:false});
+ // Use the last database timestamp and UUID so newer inserts cannot shift the next page.
+ if(before)query.or(`created_at.lt.${before.created_at},and(created_at.eq.${before.created_at},id.lt.${before.id})`);
+ const result=await query.limit(casePageSize),rows=unwrap(result);
+ return {rows,more:rows.length>0&&(result.count==null?rows.length===casePageSize:rows.length<result.count)};
+}
 async function refreshCase(id=state.caseId){
- const generation=state.generation;const requests=[db.from('gary_applications').select('*').eq('id',id).single(),db.from('gary_application_events').select('id,status,intake_kind,created_at').eq('application_id',id).order('created_at').order('id'),db.from('gary_messages').select('id,sender_id,body,created_at').eq('application_id',id).order('created_at',{ascending:false}).limit(100),db.from('gary_documents').select('id,file_name,size_bytes,object_path,created_at').eq('application_id',id).order('created_at',{ascending:false}).limit(100)];
- if(operations())requests.push(db.from('gary_staff_notes').select('id,staff_id,body,created_at').eq('application_id',id).order('created_at',{ascending:false}).limit(100));
- const results=await Promise.all(requests);results.forEach(unwrap);if(generation!==state.generation||state.caseId!==id)return;state.currentCase=results[0].data;state.caseData={events:results[1].data,messages:[...results[2].data].reverse(),documents:results[3].data,notes:results[4]?.data??[],customer:null};
- if(operations()){const customer=await db.from('gary_profiles').select('full_name,contact_email,phone,nationality').eq('id',state.currentCase.customer_id).maybeSingle();if(generation!==state.generation||state.caseId!==id)return;state.caseData.customer=unwrap(customer)}renderCase();
+ if(!id||state.caseId!==id)return;
+ const generation=state.generation,request=++caseRequest;
+ const current=()=>request===caseRequest&&caseIsCurrent(id,generation);
+ try{
+  const [application,events,messages,documents,notes]=await Promise.all([
+   db.from('gary_applications').select('*').eq('id',id).single(),
+   db.from('gary_application_events').select('id,status,intake_kind,created_at').eq('application_id',id).order('created_at').order('id'),
+   db.from('gary_messages').select('id,sender_id,body,created_at').eq('application_id',id).order('created_at',{ascending:false}).limit(100),
+   caseHistory(id,'documents'),operations()?caseHistory(id,'notes'):{rows:[],more:false}
+  ]);
+  if(!current())return;
+  const record=unwrap(application);
+  const data={events:unwrap(events),messages:[...unwrap(messages)].reverse(),documents:documents.rows,notes:notes.rows,
+   more:{documents:documents.more,notes:notes.more},customer:null};
+  if(operations()){
+   const customer=await db.from('gary_profiles').select('full_name,contact_email,phone,nationality').eq('id',record.customer_id).maybeSingle();
+   if(!current())return;
+   data.customer=unwrap(customer);
+  }
+  state.currentCase=record;state.caseData=data;
+  $('#retry-case-refresh').hidden=true;
+  feedback('#case-feedback','');renderCase();
+ }catch(error){if(current())throw error;}
+}
+for(const kind of ['documents','notes']){
+ const button=$('#case-more-'+kind);
+ button.addEventListener('click',async()=>{
+  const data=state.caseData;
+  if(button.disabled||!data?.more[kind]||(kind==='notes'&&!operations()))return;
+  button.disabled=true;
+  try{
+   const page=await caseHistory(state.caseId,kind,data[kind].at(-1));
+   if(data!==state.caseData)return;
+   data[kind].push(...page.rows);data.more[kind]=page.more;
+   feedback('#case-feedback','');renderCaseHistory(data);
+  }catch{if(data===state.caseData)feedback('#case-feedback','refreshFailed',true);}
+  finally{button.disabled=false;}
+ });
 }
 function renderCase(){
  const application=state.currentCase,data=state.caseData;if(!application||!data)return;$('#case-title').textContent=application.subject;$('#case-reference').textContent=`${reference(application.id)} · ${date(application.created_at)}`;$('#case-service').textContent=t(`service_${application.service}`);$('#case-status').replaceChildren(badge(application.status));$('#case-details').textContent=application.details||t('noDetails');
@@ -382,6 +451,11 @@ function renderCase(){
  if(operations()){$('#staff-status').value=application.status;$('#assignment-label').textContent=t(application.assigned_staff_id===state.user.id?'assignedToYou':application.assigned_staff_id?'assignedToTeam':'unassigned');$('#assign-to-me').hidden=!oversees()||application.assigned_staff_id===state.user.id;if(oversees())void renderCaseAssignee(application);const profile=data.customer;$('#case-customer').replaceChildren(element('p',{class:'case-section-label'},t('customerLabel')),element('strong',{},profile?.full_name||t('customer')),...[profile?.contact_email,profile?.phone,profile?.nationality].filter(Boolean).map(value=>element('div',{},value)))}
  $('#case-events').replaceChildren(...data.events.filter(event=>operations()||!event.intake_kind).map(event=>element('li',{},[element('strong',{},t(event.intake_kind?`intake_${event.intake_kind}`:`status_${event.status}`)),element('span',{},dateTime(event.created_at))])));
  const messages=$('#case-message-list');messages.replaceChildren(...(data.messages.length?data.messages.map(message=>element('article',{class:`message${message.sender_id===state.user.id?' own':''}`},[element('p',{},message.body),element('small',{},`${message.sender_id===state.user.id?t('you'):message.sender_id===application.customer_id?t('customer'):t('team')} · ${dateTime(message.created_at)}`)])):[element('p',{class:'panel-empty'},t('noMessages'))]));messages.scrollTop=messages.scrollHeight;
+ renderCaseHistory(data);
+}
+function renderCaseHistory(data){
+ $('#case-more-documents').hidden=!data.more.documents;
+ $('#case-more-notes').hidden=!operations()||!data.more.notes;
  $('#case-document-list').replaceChildren(...(data.documents.length?data.documents.map(file=>element('div',{class:'document-row'},[icon('file'),element('div',{},[element('strong',{},file.file_name),element('small',{},`${(file.size_bytes/1024).toFixed(0)} KB · ${date(file.created_at)}`)]),element('button',{class:'inline-button',type:'button','data-document':file.id},t('openFile'))])):[element('p',{class:'panel-empty'},t('noDocuments'))]));
  $('#case-note-list').replaceChildren(...(operations()&&data.notes.length?data.notes.map(note=>element('article',{class:'message'},[element('p',{},note.body),element('small',{},`${note.staff_id===state.user.id?t('you'):t('staff')} · ${dateTime(note.created_at)}`)])):[element('p',{class:'panel-empty'},t('noNotes'))]));
 }
@@ -389,7 +463,7 @@ async function renderCaseAssignee(application){const roster=await getRoster().ca
 function showTab(tab){if(tab==='notes'&&!operations())return;state.tab=tab;$$('[data-tab]').forEach(button=>{const selected=button.dataset.tab===tab;button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;$(`#case-${button.dataset.tab}`).hidden=!selected})}
 $$('[data-tab]').forEach(button=>{button.addEventListener('click',()=>showTab(button.dataset.tab));button.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const tabs=$$('[data-tab]').filter(tab=>!tab.hidden),index=tabs.indexOf(button);const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(index+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;showTab(tabs[next].dataset.tab);tabs[next].focus()})});
 $('#edit-application').addEventListener('click',()=>{const application=state.currentCase;if(application&&(staff()?canEditStaffCase(application):EDITABLE_STATUSES.includes(application.status)))openRequest(application)});
-$('#trash-case').addEventListener('click',async event=>{const application=state.currentCase,generation=state.generation,button=event.currentTarget;if(operationsRole()!=='admin'||!application||button.disabled||!window.confirm(t('trashCaseConfirm')))return;button.disabled=true;try{const result=unwrap(await db.rpc('gary_trash_record',{p_kind:'case',p_id:application.id,p_expected_version:null}));if(result?.id!==application.id||!result.deleted_at)throw new Error('Incomplete Trash confirmation');if(generation!==state.generation||operationsRole()!=='admin')return;if(state.caseId===application.id){closeDialog($('#case-dialog'));state.caseId=null;state.currentCase=null;state.caseData=null;}state.page=0;toast('recordTrashed');await refreshApplications()}catch(error){if(generation===state.generation)feedback('#case-feedback',errorKey(error),true)}finally{button.disabled=false}});
+$('#trash-case').addEventListener('click',async event=>{const application=state.currentCase,generation=state.generation,button=event.currentTarget;if(operationsRole()!=='admin'||!application||button.disabled||!window.confirm(t('trashCaseConfirm')))return;button.disabled=true;try{const result=unwrap(await db.rpc('gary_trash_record',{p_kind:'case',p_id:application.id,p_expected_version:null}));if(result?.id!==application.id||!result.deleted_at)throw new Error('Incomplete Trash confirmation');if(generation!==state.generation||operationsRole()!=='admin')return;caseDrafts.delete(state.user.id+':'+application.id);if(state.caseId===application.id){activeDraftKey=null;closeDialog($('#case-dialog'));state.caseId=null;state.currentCase=null;state.caseData=null;}state.page=0;toast('recordTrashed');await refreshApplications()}catch(error){if(generation===state.generation)feedback('#case-feedback',errorKey(error),true)}finally{button.disabled=false}});
 $('#cancel-application').addEventListener('click',async event=>{const application=state.currentCase,button=event.currentTarget;if(button.disabled||!application||!EDITABLE_STATUSES.includes(application.status)||!window.confirm(t('cancelConfirm')))return;button.disabled=true;try{unwrap(await db.from('gary_applications').update({status:'cancelled'}).eq('id',application.id).select().single());feedback('#case-feedback','');toast('applicationCancelled');await refreshCase(application.id);await refreshApplications()}catch(error){feedback('#case-feedback',errorKey(error),true)}finally{button.disabled=false}});
 $('#case-intake-form').addEventListener('submit',async event=>{
  event.preventDefault();
@@ -405,11 +479,59 @@ $('#staff-status-form').addEventListener('submit',async event=>{event.preventDef
 $('#assign-to-me').addEventListener('click',async event=>{const button=event.currentTarget;if(!oversees()||!state.currentCase||button.disabled)return;button.disabled=true;try{const id=state.currentCase.id;unwrap(await db.from('gary_applications').update({assigned_staff_id:state.user.id}).eq('id',id).select().single());feedback('#case-feedback','');toast('assignmentSaved');await refreshCase(id)}catch(error){feedback('#case-feedback',errorKey(error),true)}finally{button.disabled=false}});
 $('#case-assignee').addEventListener('change',async event=>{const select=event.currentTarget,application=state.currentCase,value=select.value||null;if(!oversees()||!application||select.disabled||value===(application.assigned_staff_id??null))return;select.disabled=true;try{unwrap(await db.from('gary_applications').update({assigned_staff_id:value}).eq('id',application.id).select().single());feedback('#case-feedback','');toast('caseAssignmentSaved');await refreshCase(application.id);await refreshApplications()}catch(error){select.value=application.assigned_staff_id??'';feedback('#case-feedback',errorKey(error),true)}finally{select.disabled=false}});
 
-for(const [selector,table,success,field]of [['#message-form','gary_messages','messageSent','#message-body'],['#note-form','gary_staff_notes','noteAdded','#note-body']])$(selector).addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget;if(!form.reportValidity()||!state.currentCase||table==='gary_staff_notes'&&!operations())return;const id=state.currentCase.id,body=$(field).value.trim();if(!body)return;feedback('#case-feedback','');await busy(form,async()=>{try{unwrap(await db.from(table).insert({application_id:id,body}).select('id').single());form.reset();toast(success);await refreshCase(id)}catch(error){feedback('#case-feedback',errorKey(error),true)}})});
-$('#refresh-messages').addEventListener('click',async()=>{try{await refreshCase()}catch(error){feedback('#case-feedback',errorKey(error),true)}});
+// Refresh failures must never turn an acknowledged write into a prompt to resubmit.
+async function refreshCasePanel(saved=false){
+ const id=state.caseId,generation=state.generation;
+ if(!id)return;
+ try{await refreshCase(id);}
+ catch{
+  if(!caseIsCurrent(id,generation))return;
+  feedback('#case-feedback',saved?'caseSavedRefreshFailed':'refreshFailed',true);
+  $('#retry-case-refresh').hidden=false;
+ }
+}
+for(const kind of ['message','note']){
+ const isNote=kind==='note',field=$('#'+kind+'-body');
+ $('#'+kind+'-form').addEventListener('submit',async event=>{
+  event.preventDefault();const form=event.currentTarget;
+  if(!form.reportValidity()||!state.currentCase||isNote&&!operations())return;
+  const id=state.currentCase.id,generation=state.generation,key=activeDraftKey,submitted=field.value;
+  if(!submitted.trim())return;
+  feedback('#case-feedback','');
+  await busy(form,async()=>{
+   try{
+    unwrap(await db.from(isNote?'gary_staff_notes':'gary_messages').insert({application_id:id,body:submitted.trim()}).select('id').single());
+   }catch(error){if(caseIsCurrent(id,generation))feedback('#case-feedback',errorKey(error),true);return;}
+   if(generation!==state.generation)return;
+   if(!caseIsCurrent(id,generation)){
+    const draft=caseDrafts.get(key);
+    if(draft?.[kind]===submitted)draft[kind]='';
+    return;
+   }
+   if(field.value===submitted)form.reset();
+   toast(isNote?'noteAdded':'messageSent');
+   await refreshCasePanel(true);
+  });
+ });
+}
+$('#refresh-messages').addEventListener('click',()=>refreshCasePanel());
+$('#retry-case-refresh').addEventListener('click',()=>refreshCasePanel());
 $('#document-form').addEventListener('submit',async event=>{
- event.preventDefault();const form=event.currentTarget;if(!form.reportValidity()||!state.currentCase)return;const file=$('#document-file').files[0],id=state.currentCase.id;feedback('#case-feedback','');
- await busy(form,async()=>{try{validateDocument(file);const path=documentPath(id,state.user.id,file);unwrap(await db.storage.from(config.documentBucket).upload(path,file,{upsert:false,contentType:file.type,cacheControl:'0'}));const result=await db.from('gary_documents').insert({application_id:id,object_path:path,file_name:file.name.slice(0,200),mime_type:file.type,size_bytes:file.size}).select('id').single();if(result.error){await db.storage.from(config.documentBucket).remove([path]);throw result.error}form.reset();feedback('#case-feedback','');toast('documentUploaded');await refreshCase(id)}catch(error){feedback('#case-feedback',errorKey(error),true)}});
+ event.preventDefault();const form=event.currentTarget;if(!form.reportValidity()||!state.currentCase)return;
+ const input=$('#document-file'),file=input.files[0],id=state.currentCase.id,generation=state.generation;
+ feedback('#case-feedback','');
+ await busy(form,async()=>{
+  try{
+   validateDocument(file);const path=documentPath(id,state.user.id,file);
+   unwrap(await db.storage.from(config.documentBucket).upload(path,file,{upsert:false,contentType:file.type,cacheControl:'0'}));
+   const result=await db.from('gary_documents').insert({application_id:id,object_path:path,file_name:file.name.slice(0,200),mime_type:file.type,size_bytes:file.size}).select('id').single();
+   if(result.error){await db.storage.from(config.documentBucket).remove([path]);throw result.error;}
+  }catch(error){if(caseIsCurrent(id,generation))feedback('#case-feedback',errorKey(error),true);return;}
+  if(!caseIsCurrent(id,generation))return;
+  if(input.files[0]===file)form.reset();
+  toast('documentUploaded');
+  await refreshCasePanel(true);
+ });
 });
 $('#case-document-list').addEventListener('click',async event=>{const button=event.target.closest('[data-document]');if(!button)return;const file=state.caseData?.documents.find(item=>item.id===button.dataset.document);if(!file)return;const popup=window.open('about:blank','_blank');if(popup)popup.opener=null;try{const data=unwrap(await db.storage.from(config.documentBucket).createSignedUrl(file.object_path,60));const url=new URL(data.signedUrl);if(url.origin!==new URL(config.supabaseUrl).origin)throw new Error('documentUnavailable');if(popup)popup.location.replace(url.href);else{$('#case-feedback').replaceChildren(element('a',{href:url.href,target:'_blank',rel:'noopener noreferrer'},t('openFile')))}}catch{popup?.close();feedback('#case-feedback','documentUnavailable',true)}});
 

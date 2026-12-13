@@ -251,7 +251,15 @@ test('Customer signup never accepts a staff role and explains email confirmation
  const {dom,w,doc,calls}=await portalEnvironment();doc.querySelector('#signup-toggle').click();doc.querySelector('#auth-name').value='Alex Customer';doc.querySelector('#auth-email').value='alex@example.test';doc.querySelector('#auth-password').value='Asecurepassword123';doc.querySelector('#auth-form').dispatchEvent(new w.Event('submit',{cancelable:true}));await flush();const call=calls.find(call=>call.operation==='signup');assert.ok(call);assert.deepEqual(Object.keys(call.values.options.data),['full_name']);assert.match(doc.querySelector('#auth-notice').textContent,/confirm your account/);assert.equal(doc.querySelector('#auth-password').value,'');dom.window.close();
 });
 test('Customer portal shows only customer controls and submits a minimal application payload',async()=>{
- const {dom,w,doc,calls}=await portalEnvironment();doc.querySelector('#auth-email').value='alex@example.test';doc.querySelector('#auth-password').value='Asecurepassword123';doc.querySelector('#auth-form').dispatchEvent(new w.Event('submit',{cancelable:true}));await flush();assert.equal(doc.querySelector('#workspace').hidden,false);assert.equal(doc.querySelector('#customers-nav').hidden,true);assert.equal(doc.querySelector('#new-application').hidden,false);assert.equal(doc.querySelector('#user-display-name').textContent,'Alex Customer');doc.querySelector('#new-application').click();doc.querySelector('#request-service').value='work';doc.querySelector('#request-subject').value='My work permit';doc.querySelector('#request-details').value='A new teaching position';doc.querySelector('#request-form').dispatchEvent(new w.Event('submit',{cancelable:true}));await flush();const call=calls.find(call=>call.table==='gary_applications'&&call.operation==='insert');assert.ok(call);assert.deepEqual(Object.keys(call.values).sort(),['details','service','subject']);assert.equal(doc.querySelector('#tab-notes').hidden,true);assert.equal(doc.querySelector('#staff-status-form').hidden,true);doc.querySelector('[data-language=vi]').click();assert.equal(doc.documentElement.lang,'vi');assert.equal(doc.querySelector('#dashboard-title').textContent,'Hồ sơ của bạn');doc.querySelector('#signout').click();await flush();assert.equal(doc.querySelector('#workspace').hidden,true);assert.equal(doc.querySelector('#applications-list').children.length,0);assert.equal(doc.querySelector('#case-title').textContent,'');dom.window.close();
+ const {dom,w,doc,calls}=await portalEnvironment();doc.querySelector('#auth-email').value='alex@example.test';doc.querySelector('#auth-password').value='Asecurepassword123';doc.querySelector('#auth-form').dispatchEvent(new w.Event('submit',{cancelable:true}));await flush();assert.equal(doc.querySelector('#workspace').hidden,false);assert.equal(doc.querySelector('#customers-nav').hidden,true);assert.equal(doc.querySelector('#new-application').hidden,false);assert.equal(doc.querySelector('#user-display-name').textContent,'Alex Customer');doc.querySelector('#new-application').click();doc.querySelector('#request-service').value='work';doc.querySelector('#request-subject').value='My work permit';doc.querySelector('#request-details').value='A new teaching position';doc.querySelector('#request-form').dispatchEvent(new w.Event('submit',{cancelable:true}));await flush();
+ const insertion=()=>calls.find(call=>call.table==='gary_applications'&&call.operation==='insert');
+ assert.equal(insertion(),undefined,'a new application requires explicit confirmation');
+ doc.querySelector('#request-intent').checked=true;
+ doc.querySelector('#request-form').dispatchEvent(new w.Event('submit',{cancelable:true}));await flush();
+ const call=insertion();assert.ok(call);
+ assert.deepEqual(Object.keys(call.values).sort(),['details','request_confirmed','service','subject']);
+ assert.equal(call.values.request_confirmed,true);
+ assert.equal(doc.querySelector('#tab-notes').hidden,true);assert.equal(doc.querySelector('#staff-status-form').hidden,true);doc.querySelector('#portal-language').click();assert.equal(doc.documentElement.lang,'vi');assert.equal(doc.querySelector('#dashboard-title').textContent,'Hồ sơ của bạn');doc.querySelector('#signout').click();await flush();assert.equal(doc.querySelector('#workspace').hidden,true);assert.equal(doc.querySelector('#applications-list').children.length,0);assert.equal(doc.querySelector('#case-title').textContent,'');dom.window.close();
 });
 test('Gary Apps header menu links the three sites in both languages',async()=>{
  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');const dom=environment(html);const w=dom.window,doc=w.document;
@@ -390,7 +398,10 @@ test('portal areas and case controls follow each Operations and CMS role',async(
  let env=await portalEnvironment('staff',url,stubCms,{member:true,operations:'staff',cms:null});
  try{
   await signIn(env);const {doc,w,calls}=env;
-  assert.deepEqual(visible(doc),['[data-view=applications]','#customers-nav','#inbox-nav']);assert.equal(doc.querySelector('#applications-view').hidden,false,'Staff cannot open Staff Management from the URL');
+  assert.deepEqual(visible(doc),['[data-view=applications]','#customers-nav','#inbox-nav','#staff-access-nav']);
+  assert.equal(doc.querySelector('#staff-access-view').hidden,false,'staff can open the directory from its URL');
+  assert.equal(doc.querySelector('#staff-access-open-add').hidden,true);
+  doc.querySelector('[data-view=applications]').click();await flush();assert.equal(doc.querySelector('#applications-view').hidden,false);
   assert.equal(doc.querySelector('#dashboard-title').textContent,'Your assigned cases');
   doc.querySelector('.application-row').click();await flush();
   assert.deepEqual(['#staff-status-form','#tab-notes','#trash-case','#assign-to-me','#case-assignee-field'].map(selector=>doc.querySelector(selector).hidden),[false,false,true,true,true]);
@@ -400,7 +411,9 @@ test('portal areas and case controls follow each Operations and CMS role',async(
  env=await portalEnvironment('staff',url,stubCms,{member:true,operations:'manager',cms:'publisher'});
  try{
   await signIn(env);const {doc,w,calls,application}=env;
-  assert.deepEqual(visible(doc),['[data-view=applications]','#customers-nav','#inbox-nav','#cms-nav']);assert.equal(doc.querySelector('#dashboard-title').textContent,'All applications');
+  assert.deepEqual(visible(doc),['[data-view=applications]','#customers-nav','#inbox-nav','#cms-nav','#staff-access-nav']);assert.equal(doc.querySelector('#dashboard-title').textContent,'All applications');
+  assert.equal(doc.querySelector('#staff-access-view').hidden,false);
+  doc.querySelector('#news-guides-nav').click();await flush();
   assert.equal(doc.querySelector('#news-guides-view').hidden,false);
   doc.querySelector('[data-view=applications]').click();await flush();
   doc.querySelector('.application-row').click();await flush();
@@ -426,7 +439,7 @@ test('portal areas and case controls follow each Operations and CMS role',async(
  env=await portalEnvironment('staff','http://localhost:4173/portal.html?area=staff',stubCms,{member:true,operations:null,cms:null});
  try{
   await signIn(env);const {doc}=env;
-  assert.deepEqual(visible(doc),[]);assert.equal(doc.querySelector('#profile-view').hidden,false);assert.equal(doc.querySelector('#staff-no-access').hidden,false);
+  assert.deepEqual(visible(doc),['#staff-access-nav']);assert.equal(doc.querySelector('#profile-view').hidden,false);assert.equal(doc.querySelector('#staff-no-access').hidden,false);
  }finally{env.dom.window.close()}
 });
 
@@ -485,4 +498,95 @@ test('customer sessions cannot open Trash or delete a visa case through hidden c
   doc.querySelector('.application-row').click();await flush();assert.equal(doc.querySelector('#trash-case').hidden,true);doc.querySelector('#trash-case').click();await flush();
   assert.equal(calls.some(call=>['gary_trash_record','gary_trash_directory'].includes(call.name)),false);
  }finally{dom.window.close()}
+});
+
+async function casePortal(t){
+ const env=await portalEnvironment('staff','http://localhost:4173/portal.html?area=staff&view=applications',undefined,{member:true,operations:'staff',cms:null});
+ const {doc,w,application}=env;
+ t.after(()=>env.dom.window.close());
+ const q=selector=>doc.querySelector(selector);
+ const submit=selector=>q(selector).dispatchEvent(new w.Event('submit',{cancelable:true,bubbles:true}));
+ q('#auth-email').value='staff@example.test';q('#auth-password').value='TestPassword123';submit('#auth-form');await flush();
+ async function open(number){
+  if(q('#case-dialog').open)q('[data-close="case-dialog"]').click();
+  application.id='12345678-0000-4000-8000-'+String(number).padStart(12,'0');
+  application.subject='Case '+number;
+  const row=q('.application-row');row.dataset.case=application.id;row.click();await flush();
+  assert.equal(q('#case-title').textContent,application.subject);
+ }
+ return {...env,q,submit,open,db:w.__backend.db};
+}
+
+test('case drafts and file controls stay isolated across switches and a delayed send',async t=>{
+ const {q,open,submit,db,calls,application}=await casePortal(t);
+ await open(1);const firstId=application.id;
+ q('#message-body').value='First message';q('#note-body').value='First note';
+ let resets=0;q('#document-form').addEventListener('reset',()=>resets++);
+ await open(2);
+ assert.equal(resets,1);assert.equal(q('#message-body').value,'');assert.equal(q('#note-body').value,'');
+ q('#message-body').value='Second message';q('#note-body').value='Second note';
+ await open(1);
+ assert.equal(q('#message-body').value,'First message');assert.equal(q('#note-body').value,'First note');
+ const from=db.from;let release;
+ db.from=table=>{
+  const query=from(table);
+  if(table==='gary_messages')query.single=()=>new Promise(resolve=>{release=()=>resolve({data:{id:'saved'}})});
+  return query;
+ };
+ submit('#message-form');await open(2);release();await flush();
+ assert.equal(q('#message-body').value,'Second message');assert.equal(q('#note-body').value,'Second note');
+ assert.equal(calls.find(call=>call.table==='gary_messages').values.application_id,firstId);
+ await open(1);
+ assert.equal(q('#message-body').value,'');assert.equal(q('#note-body').value,'First note');
+ q('#message-body').value='Sending';submit('#message-form');q('#message-body').value='Newer edits';release();await flush();
+ assert.equal(q('#message-body').value,'Newer edits');
+});
+
+test('case writes survive a failed refresh and the retry only reads',async t=>{
+ const {q,open,submit,db,calls,w}=await casePortal(t);
+ await open(1);
+ const from=db.from;let fail=false;
+ db.from=table=>fail&&table==='gary_application_events'?{
+  select(){return this},eq(){return this},order(){return this},error:new Error('read failed')
+ }:from(table);
+ db.storage.from=()=>({upload:async()=>({data:{}})});
+ for(const kind of ['message','note','document']){
+  if(kind==='document'){
+   const field=q('#document-file');field.required=false;
+   Object.defineProperty(field,'files',{value:[new w.File(['test'],'stub.pdf',{type:'application/pdf'})]});
+  }else q('#'+kind+'-body').value='Test '+kind;
+  const count=()=>calls.filter(call=>call.operation==='insert').length;
+  const before=count();fail=true;submit('#'+kind+'-form');await flush();
+  assert.equal(count(),before+1);
+  assert.equal(q('#case-feedback').textContent,portalCopy.en.caseSavedRefreshFailed);
+  assert.equal(q('#retry-case-refresh').hidden,false);
+  fail=false;q('#retry-case-refresh').click();await flush();
+  assert.equal(count(),before+1);assert.equal(q('#retry-case-refresh').hidden,true);
+  assert.equal(q('#case-feedback').textContent,'');
+ }
+});
+
+test('case history pages older documents and private notes with equal timestamps and opens the oldest file',async t=>{
+ const {q,open,db,w,doc}=await casePortal(t),from=db.from;
+ const rows=Array.from({length:101},(_,i)=>({id:String(101-i).padStart(3,'0'),object_path:'item-'+i,file_name:'File '+i,body:'Note '+i,created_at:'2026-10-01T00:00:00Z',size_bytes:1234}));
+ const requests=[];
+ db.from=table=>{
+  if(!['gary_documents','gary_staff_notes'].includes(table))return from(table);
+  const item={order:[],table};requests.push(item);
+  return {select(){return this},eq(){return this},order(key,options){item.order.push([key,options.ascending]);return this},
+   or(cursor){item.cursor=cursor;return this},
+   limit(n){const page=item.cursor?rows.slice(100):rows;return {data:page.slice(0,n),count:page.length}}};
+ };
+ await open(1);
+ for(const kind of ['documents','notes']){
+  const more=q('#case-more-'+kind);assert.equal(more.hidden,false);more.click();await flush();assert.equal(more.hidden,true);
+ }
+ assert.equal(requests.length,4);
+ for(const request of requests)assert.deepEqual(request.order,[['created_at',false],['id',false]]);
+ for(const request of requests.slice(2))assert.equal(request.cursor,'created_at.lt.2026-10-01T00:00:00Z,and(created_at.eq.2026-10-01T00:00:00Z,id.lt.002)');
+ assert.deepEqual([...doc.querySelectorAll('#case-document-list [data-document]')].map(b=>b.dataset.document),rows.map(r=>r.id));
+ assert.deepEqual([...doc.querySelectorAll('#case-note-list article p')].map(p=>p.textContent),rows.map(r=>r.body));
+ let opened;
+ w.open=()=>null;db.storage.from=()=>({createSignedUrl:async path=>{opened=path;return {data:{signedUrl:'https://example.supabase.co/fixture'}}}});
+ q('[data-document="001"]').click();await flush();assert.equal(opened,'item-100');
 });

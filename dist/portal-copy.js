@@ -72,3 +72,12 @@ Object.assign(portalCopy.vi,{
  avatarConflict:'Ảnh đã thay đổi trong phiên khác. Hãy xem ảnh hiện tại rồi thử lại.',
  avatarOutputError:'Không thể tạo ảnh WebP tối ưu. Hãy chọn ảnh khác hoặc đổi trình duyệt.'
 });
+
+Object.assign(portalCopy.en,{
+ moreCaseDocuments:'Load older documents',moreCaseNotes:'Load older notes',
+ caseSavedRefreshFailed:'Saved. The case could not be refreshed. Refresh to see the update.'
+});
+Object.assign(portalCopy.vi,{
+ moreCaseDocuments:'Tải tài liệu cũ hơn',moreCaseNotes:'Tải ghi chú cũ hơn',
+ caseSavedRefreshFailed:'Đã lưu. Chưa thể tải lại hồ sơ. Hãy làm mới để xem cập nhật.'
+});
