@@ -1,6 +1,7 @@
 import {vi,ui,services} from './content.js';
 import {homePath,homeSeo} from './home-seo.js';
 import {applyServiceView,cmsCopyOverrides,renderServiceCms} from './cms-public.js';
+import {bindHeaderHover} from './header-hover.js';
 let cmsCopy={en:{},vi:{}};
 
 const $ = (selector) => document.querySelector(selector);
@@ -87,8 +88,10 @@ if(!initialLanguage) try{initialLanguage=localStorage.getItem('gary-language')}c
 setLanguage(initialLanguage);
 
 const menu=$('#menu-toggle'),mobileNav=$('#mobile-nav');
-function closeMenu(){mobileNav.hidden=true;mobileNav.inert=true;menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-label',t('openMenu'))}
-menu.addEventListener('click',()=>{const expanded=menu.getAttribute('aria-expanded')!=='true';mobileNav.hidden=!expanded;mobileNav.inert=!expanded;menu.setAttribute('aria-expanded',String(expanded));menu.setAttribute('aria-label',t(expanded?'closeMenu':'openMenu'))});
+function setMenuOpen(open){mobileNav.hidden=!open;mobileNav.inert=!open;menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',t(open?'closeMenu':'openMenu'))}
+function closeMenu(){setMenuOpen(false)}
+menu.addEventListener('click',()=>setMenuOpen(mobileNav.hidden));
+bindHeaderHover(menu,mobileNav,()=>setMenuOpen(true),closeMenu);
 mobileNav.addEventListener('click',event=>{if(event.target.closest('a'))closeMenu()});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!mobileNav.hidden){closeMenu();menu.focus()}});
 document.addEventListener('click',event=>{if(!mobileNav.hidden&&!event.target.closest('.header'))closeMenu()});

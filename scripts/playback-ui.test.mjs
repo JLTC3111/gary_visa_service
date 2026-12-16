@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 import { createVisualEffectsController } from '../src/visuals/bootstrap.js';
 
 const html = await readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
 const init = await readFile(new URL('../dist/appearance-init.js', import.meta.url), 'utf8');
-const appearance = await readFile(new URL('../dist/appearance.js', import.meta.url), 'utf8');
+const appearance = await build({ entryPoints: ['dist/appearance.js'], bundle: true, write: false, format: 'iife', platform: 'browser' });
 const css = await readFile(new URL('../dist/public-design.css', import.meta.url), 'utf8');
 const settled = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
 
@@ -16,11 +17,12 @@ function environment({ effects = 'on', language = 'en' } = {}) {
   let time = 0, serial = 0;
   const timers = new Map();
   w.matchMedia = () => ({ matches: false, addEventListener() {} });
+  w.localStorage.setItem('gary-visa-theme', 'light');
   w.localStorage.setItem('gary-visa-effects', effects);
   w.setTimeout = (callback, delay) => { const id = ++serial; timers.set(id, {callback, at:time + delay}); return id; };
   w.clearTimeout = id => timers.delete(id);
   d.documentElement.lang = language;
-  w.eval(init); w.eval(appearance);
+  w.eval(init); w.eval(appearance.outputFiles[0].text);
   const hero = d.getElementById('visa-cinematic-hero'), button = d.querySelector('[data-playback-control]');
   return {
     dom, w, d, hero, button, timers,

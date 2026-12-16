@@ -1,4 +1,5 @@
 import {renderAvatar} from './profile-avatar.js';
+import {bindHeaderHover} from './header-hover.js';
 
 const copy = {
   en: {
@@ -33,7 +34,7 @@ export function accountRoleLabel(t, scope, role) {
   return `${t(scope === 'operations' ? 'operationsAccess' : 'cmsAccess')} · ${label}`;
 }
 
-export function mountAccountMenu(root, {staff = false, destinations, onOpen, onRetry, onSignOut}) {
+export function mountAccountMenu(root, {staff = false, hover = false, destinations, onOpen, onRetry, onSignOut}) {
   const doc = root.ownerDocument;
   root.insertAdjacentHTML('beforeend', `
     <button class="visa-account-trigger" type="button" aria-expanded="false" aria-controls="${root.id}-panel">
@@ -132,15 +133,17 @@ export function mountAccountMenu(root, {staff = false, destinations, onOpen, onR
     signoutError.textContent = signoutFailed ? t.signoutFailed : '';
   }
 
-  trigger.addEventListener('click', () => {
-    if (!panel.hidden) return close();
+  function open() {
+    if (!panel.hidden) return;
     signoutFailed = false;
     render();
     panel.hidden = false;
     panel.inert = false;
     trigger.setAttribute('aria-expanded', 'true');
     onOpen?.();
-  });
+  }
+  trigger.addEventListener('click', () => panel.hidden ? open() : close());
+  if (hover) bindHeaderHover(trigger, panel, open, close);
   root.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || panel.hidden) return;
     event.preventDefault();

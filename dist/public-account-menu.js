@@ -12,6 +12,7 @@ export function mountPublicAccountMenu(doc, client = db) {
   let photoKey = '', photoExpiry = 0, profileRevision = 0, sessionCheck;
 
   const menu = mountAccountMenu(root, {
+    hover: true,
     destinations: {
       customerLogin: './portal.html', staffLogin: './portal.html?area=staff',
       staffDashboard: './portal.html?area=staff', customerDashboard: './portal.html',

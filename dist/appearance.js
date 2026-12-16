@@ -1,3 +1,5 @@
+import {bindHeaderHover} from './header-hover.js';
+
 const copy = {
   en: { preferences: 'Website preferences', close: 'Close preferences', switches: 'Language and visual effects', language: 'Language', visual: 'Visual', theme: 'Appearance', light: 'Light', dark: 'Dark', automatic: 'Auto', effects: 'Visual effects', on: 'On', off: 'Off', help: 'Turn off the animated highway to save graphics power.', shortcut: 'Visual settings', hint: '', pausedHint: '', play: 'Play animation', pause: 'Pause animation', unavailable: 'Static view. Animation is unavailable on this device.' },
   vi: { preferences: 'Tùy chọn website', close: 'Đóng tùy chọn', switches: 'Ngôn ngữ và hiệu ứng', language: 'Ngôn ngữ', visual: 'Hiệu ứng', theme: 'Giao diện', light: 'Sáng', dark: 'Tối', automatic: 'Tự động', effects: 'Hiệu ứng', on: 'Bật', off: 'Tắt', help: 'Tắt đường cao tốc chuyển động để tiết kiệm tài nguyên đồ họa.', shortcut: 'Tùy chọn hiệu ứng', hint: '', pausedHint: '', play: 'Phát hoạt ảnh', pause: 'Tạm dừng hoạt ảnh', unavailable: 'Hình nền tĩnh. Thiết bị này không hỗ trợ hoạt ảnh.' }
@@ -85,9 +87,8 @@ function closePreferences(restoreFocus = false) {
   document.querySelectorAll('[data-open-preferences]').forEach(button => button.setAttribute('aria-expanded', 'false'));
   if (restoreFocus) returnFocus?.focus({ preventScroll: true });
 }
-function openPreferences(source) {
+function openPreferences(source, focus = true) {
   if (!panel) return;
-  if (!panel.hidden && source === trigger) { closePreferences(true); return; }
   const menuToggle = document.getElementById('menu-toggle');
   if (menuToggle?.getAttribute('aria-expanded') === 'true') menuToggle.click();
   document.querySelectorAll('.header .gary-apps-menu[open]').forEach(menu => menu.open = false);
@@ -95,12 +96,19 @@ function openPreferences(source) {
   panel.hidden = false;
   panel.inert = false;
   document.querySelectorAll('[data-open-preferences]').forEach(button => button.setAttribute('aria-expanded', 'true'));
+  if (!focus) return;
   const first = source.dataset.openPreferences === 'effects'
     ? panel.querySelector('[data-squish-mode="effects"] .squish-switch') || panel.querySelector('[data-effects-choice][aria-pressed="true"]')
     : panel.querySelector('.preferences-language .squish-switch') || panel.querySelector('[data-lang][aria-pressed="true"]');
   first?.focus({ preventScroll: true });
 }
-document.querySelectorAll('[data-open-preferences]').forEach(button => button.addEventListener('click', () => openPreferences(button)));
+document.querySelectorAll('[data-open-preferences]').forEach(button => button.addEventListener('click', () => {
+  if (button === trigger && !panel?.hidden) closePreferences(true);
+  else openPreferences(button);
+}));
+if (trigger && panel) bindHeaderHover(trigger, panel, () => {
+  if (panel.hidden) openPreferences(trigger, false);
+}, closePreferences);
 document.querySelectorAll('[data-close-preferences]').forEach(button => button.addEventListener('click', () => closePreferences(true)));
 document.querySelectorAll('[data-theme-choice]').forEach(button => button.addEventListener('click', () => window.setGaryVisaTheme(button.dataset.themeChoice)));
 document.querySelectorAll('[data-effects-choice]').forEach(button => button.addEventListener('click', () => window.setGaryVisaEffects(button.dataset.effectsChoice === 'on')));

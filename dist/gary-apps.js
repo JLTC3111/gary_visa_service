@@ -1,5 +1,6 @@
 // Security: use the reviewed, locally shipped menu; never execute a remote Home release.
 import { enhanceGaryApps } from './gary-apps-brand.js';
+import { bindHeaderHover } from './header-hover.js';
 
 const currentApp = 'visa';
 const apps = [
@@ -149,6 +150,10 @@ function bind(menu) {
     summary.setAttribute('aria-expanded', String(menu.open));
   };
   setOpen(false);
+  if (menu.closest('.visa-public .header')) {
+    bindHeaderHover(summary, menu.querySelector('.gary-apps-menu-panel'), () => setOpen(true), () => setOpen(false));
+    menu.addEventListener('toggle', () => summary.setAttribute('aria-expanded', String(menu.open)));
+  }
   summary.addEventListener('click', event => {
     event.preventDefault();
     const next = !menu.open;

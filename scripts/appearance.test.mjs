@@ -6,10 +6,11 @@ import { JSDOM } from 'jsdom';
 import { createVisualEffectsController } from '../src/visuals/bootstrap.js';
 import { mountSquishSwitches } from '../dist/squish-switch.js';
 import { renderArticleDocument } from '../dist/cms-articles.js';
+import { mountPublicAccountMenu } from '../dist/public-account-menu.js';
 const init = await readFile(new URL('../dist/appearance-init.js', import.meta.url), 'utf8');
-const controls = await readFile(new URL('../dist/appearance.js', import.meta.url), 'utf8');
 const html = await readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
 const css = await readFile(new URL('../dist/public-design.css', import.meta.url), 'utf8');
+const controls = await build({ entryPoints: ['dist/appearance.js'], bundle: true, write: false, format: 'iife', platform: 'browser' });
 const app = await build({ entryPoints: ['dist/app.js'], bundle: true, write: false, format: 'iife', platform: 'browser' });
 function environment({ dark = false, hour = 12, reduce = false, saveData = false, stored = {}, language = false, squish = false, mobile = false } = {}) {
   const dom = new JSDOM(html, { url: 'https://visa.garyhome.vn/', runScripts: 'outside-only', pretendToBeVisual: true });
@@ -28,7 +29,7 @@ function environment({ dark = false, hour = 12, reduce = false, saveData = false
   w.eval(init);
   const switches = squish ? mountSquishSwitches(w.document) : null;
   if (language) w.eval(app.outputFiles[0].text);
-  w.eval(controls);
+  w.eval(controls.outputFiles[0].text);
   const d = w.document;
   return { dom, w, d, queries, switches, trigger: d.getElementById('visa-preferences-trigger'), panel: d.getElementById('visa-preferences-panel') };
 }
@@ -292,6 +293,49 @@ test('opening preferences closes competing header navigation without changing se
     assert.equal(h.d.getElementById('mobile-nav').hidden, true);
     assert.equal(h.panel.hidden, false);
   } finally { h.dom.window.close(); }
+});
+
+test('public header menus open on mouse entry and close after the pointer leaves both surfaces', async () => {
+  const h = environment({ language: true }), {w, d} = h;
+  try {
+    const apps = await build({ entryPoints: ['dist/gary-apps.js'], bundle: true, write: false, format: 'iife', platform: 'browser' });
+    w.eval(apps.outputFiles[0].text);
+    mountPublicAccountMenu(d, {auth: {onAuthStateChange: callback => callback('INITIAL_SESSION', null)}});
+    const outside = d.querySelector('.wordmark');
+    const timers = new Map();
+    let serial = 0;
+    w.setTimeout = (callback, delay) => { const id = ++serial; timers.set(id, {callback, delay}); return id; };
+    w.clearTimeout = id => timers.delete(id);
+    const pointer = (node, type, relatedTarget, pointerType = 'mouse') => {
+      node.dispatchEvent(Object.assign(new w.MouseEvent(type, {relatedTarget}), {pointerType}));
+    };
+    for (const selector of ['.gary-apps-menu--header summary', '#visa-preferences-trigger', '.visa-account-trigger', '#menu-toggle']) {
+      const trigger = d.querySelector(selector);
+      const panel = d.getElementById(trigger.getAttribute('aria-controls'));
+      assert.ok(panel, selector);
+      pointer(trigger, 'pointerenter', outside, 'touch');
+      assert.equal(trigger.getAttribute('aria-expanded'), 'false', selector);
+      pointer(trigger, 'pointerenter', outside);
+      assert.equal(trigger.getAttribute('aria-expanded'), 'true', selector);
+      assert.equal(d.activeElement, d.body, selector);
+      pointer(trigger, 'pointerleave', outside);
+      assert.equal(timers.size, 1, selector);
+      pointer(panel, 'pointerenter', outside);
+      assert.equal(timers.size, 0, selector);
+      pointer(panel, 'pointerleave', trigger);
+      assert.equal(timers.size, 0, selector);
+      pointer(panel, 'pointerleave', outside);
+      assert.equal(trigger.getAttribute('aria-expanded'), 'true', selector);
+      assert.equal(timers.size, 1, selector);
+      for (const {callback, delay} of timers.values()) { assert.ok(delay > 0); callback(); }
+      timers.clear();
+      assert.equal(trigger.getAttribute('aria-expanded'), 'false', selector);
+      pointer(trigger, 'pointerenter', outside);
+      key(h, outside, 'Escape');
+      assert.equal(trigger.getAttribute('aria-expanded'), 'false', selector);
+      assert.equal(d.activeElement, d.body, selector);
+    }
+  } finally { w.close(); }
 });
 
 test('all languages, appearance modes and effects combinations persist independently after reopening and reload', () => {
