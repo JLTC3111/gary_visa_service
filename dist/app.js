@@ -1,6 +1,6 @@
 import {vi,ui,services} from './content.js';
 import {homePath,homeSeo} from './home-seo.js';
-import {cmsCopyOverrides,renderServiceCms} from './cms-public.js';
+import {applyServiceView,cmsCopyOverrides,renderServiceCms} from './cms-public.js';
 let cmsCopy={en:{},vi:{}};
 
 const $ = (selector) => document.querySelector(selector);
@@ -45,6 +45,7 @@ $$('[data-lang]').forEach(button=>button.setAttribute('aria-pressed',String(butt
   else if(selectedService&&services[selectedService]) renderService(selectedService);
   if(selectedGoal) renderRecommendation(selectedGoal);
   if($('#enquiry-dialog').open) renderEnquiry();
+  applyServiceView(document,language);
   if(currentFilter!=='all') updateFilterStatus();
   document.dispatchEvent(new CustomEvent('gary:language',{detail:{language}}));
 }
@@ -93,7 +94,8 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!mobileNav.
 document.addEventListener('click',event=>{if(!mobileNav.hidden&&!event.target.closest('.header'))closeMenu()});
 
 function updateFilterStatus(){const count=$$('.service-card:not([hidden])').length;$('#filter-status').textContent=`${count} ${t('results')}`}
-$$('[data-filter]').forEach(button=>button.addEventListener('click',()=>{currentFilter=button.dataset.filter;$$('[data-filter]').forEach(item=>{const active=item===button;item.classList.toggle('active',active);item.setAttribute('aria-pressed',String(active))});$$('.service-card').forEach(card=>{card.hidden=currentFilter!=='all'&&card.dataset.category!==currentFilter});updateFilterStatus()}));
+$$('[data-filter]').forEach(button=>button.addEventListener('click',()=>{currentFilter=button.dataset.filter;$$('[data-filter]').forEach(item=>{const active=item===button;item.classList.toggle('active',active);item.setAttribute('aria-pressed',String(active))});applyServiceView(document,language);updateFilterStatus()}));
+$('#services-toggle').addEventListener('click',event=>{const toggle=event.currentTarget,expanded=toggle.getAttribute('aria-expanded')!=='true',top=toggle.getBoundingClientRect().top;toggle.setAttribute('aria-expanded',String(expanded));applyServiceView(document,language);updateFilterStatus();const shift=toggle.getBoundingClientRect().top-top;if(!expanded&&shift)scrollBy({top:shift,behavior:'instant'})});
 
 function showDialog(dialog){if(!dialog.open){dialog.showModal();document.body.classList.add('dialog-open')}}
 function closeDialog(dialog){dialog.close();if(!document.querySelector('dialog[open]'))document.body.classList.remove('dialog-open')}

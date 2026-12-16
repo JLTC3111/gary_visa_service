@@ -111,6 +111,10 @@
   .visa-gallery { --tile: clamp(168px, 54vw, 245px); }
 }
 
+@media (max-width: 760px) {
+  .visa-gallery { order: -1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .visa-gallery-actions { display: none; }
 }

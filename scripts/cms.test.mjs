@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {JSDOM} from 'jsdom';
 import {createClient} from '@supabase/supabase-js';
 import {bindFeedbackDom} from './feedback-test-dom.mjs';
-import {loadHomepageCms,loadPublishedCms,renderPublicCms,renderServiceCms,cmsCopyOverrides} from '../dist/cms-public.js';
+import {applyServiceView,loadHomepageCms,loadPublishedCms,renderPublicCms,renderServiceCms,cmsCopyOverrides} from '../dist/cms-public.js';
 import {agencyCollections,createAgencyCmsAdapter} from '../dist/cms.js';
 import {createAgencyCms} from '../dist/cms-workspace.js';
 import {mountCms} from '../dist/cms-foundation/index.js';
@@ -25,6 +25,36 @@ test('published content replaces public services, eligibility/documents, process
   renderPublicCms({doc,entries:rows,language:'vi'});assert.equal(doc.querySelector('.faq-list summary').textContent,'Tiếng Việt a-question');assert.equal(doc.querySelector('[data-i18n=heroDescription]').textContent,'Tóm tắt tiếng Việt');
   assert.equal(cmsCopyOverrides(rows).vi.workTitle,'Tiếng Việt work');
   renderPublicCms({doc,entries:[],language:'en'});assert.equal(doc.querySelectorAll('.service-card').length,0,'archived content does not fall back to obsolete source cards');assert.equal(doc.querySelector('#visa-service-discovery').hidden,true);assert.equal(doc.querySelector('#visa-cinematic-hero').hidden,false,'the protected cinematic introduction stays available without CMS landing content');assert.equal(doc.querySelector('#faq').hidden,true);
+ }finally{dom.window.close()}
+});
+test('services preview the four newest published cards and expand to every service',async()=>{
+ const dom=await fixture(),doc=dom.window.document;
+ const visible=()=>[...doc.querySelectorAll('.service-card:not([hidden])')].map(card=>card.dataset.service);
+ const press=filter=>{for(const button of doc.querySelectorAll('[data-filter]'))button.setAttribute('aria-pressed',String(button.dataset.filter===filter))};
+ const more=doc.querySelector('#services-more'),toggle=doc.querySelector('#services-toggle');
+ try{
+  const rows=[
+   entry('service','visa',{published_at:'2026-11-16T04:31:14Z',data:{category:'travel',position:1}}),
+   entry('service','work',{published_at:'2026-11-16T04:31:14Z',data:{category:'settle',position:2}}),
+   entry('service','translation',{published_at:'2026-11-24T11:25:49Z',data:{category:'documents'}}),
+   entry('service','entry-approval',{published_at:'2026-12-11T02:57:19Z',data:{category:'travel'}}),
+   entry('service','driver-license',{published_at:'2026-12-11T02:57:26Z',data:{category:'documents'}}),
+   entry('service','marriage',{published_at:'2026-12-15T02:12:38Z',data:{category:'documents'}}),
+   entry('service','birth',{published_at:'2026-12-15T02:12:45Z',data:{category:'documents'}})
+  ];
+  renderPublicCms({doc,entries:rows,language:'en'});
+  assert.deepEqual(visible(),['birth','marriage','driver-license','entry-approval']);
+  assert.equal(doc.querySelector('[data-filter=all]').textContent,'All services · 7');
+  assert.equal(more.hidden,false);assert.equal(toggle.textContent,'View all 7 services');
+  assert.equal(doc.querySelector('#filter-status').textContent,'4 services shown');
+  toggle.setAttribute('aria-expanded','true');applyServiceView(doc,'vi');
+  assert.deepEqual(visible(),['birth','marriage','driver-license','entry-approval','translation','visa','work']);
+  assert.equal(toggle.textContent,'Thu gọn danh sách dịch vụ');
+  toggle.setAttribute('aria-expanded','false');press('documents');renderPublicCms({doc,entries:rows,language:'vi'});
+  assert.deepEqual(visible(),['birth','marriage','driver-license','translation']);
+  assert.equal(more.hidden,true,'four or fewer matching services need no toggle');
+  press('travel');applyServiceView(doc,'en');
+  assert.deepEqual(visible(),['entry-approval','visa']);
  }finally{dom.window.close()}
 });
 test('public loader reads snapshots only and surfaces missing/unavailable backend without attempting writes',async()=>{

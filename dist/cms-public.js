@@ -5,6 +5,8 @@ const copy=(entry,key,language)=>String(entry?.[`${key}_${language}`]??'');
 const lines=value=>Array.isArray(value)?value:String(value??'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
 const el=(doc,tag,text,attrs={})=>{const node=doc.createElement(tag);if(text)node.textContent=text;for(const [key,value]of Object.entries(attrs))node.setAttribute(key,value);return node};
 const items=(entries,kind)=>entries.filter(e=>e.kind===kind).sort((a,b)=>(Number(a.data?.position)||0)-(Number(b.data?.position)||0)||a.slug.localeCompare(b.slug));
+const SERVICE_PREVIEW_LIMIT=4;
+const newestFirst=rows=>[...rows].sort((a,b)=>(Date.parse(b.published_at)||0)-(Date.parse(a.published_at)||0));
 export async function loadPublishedCms(db,{kind,slug,excludeKind,newest,legacyDateFilter=false}={}){
  const result=[];const batch=newest??(slug?1:200);for(let page=0;page<100;page++){
   let query=db.from('gary_cms_public').select('entry_id,kind,slug,content,published_at');
@@ -60,18 +62,30 @@ export function cmsCopyOverrides(entries){
  }
  return result;
 }
+// Filter and expanded state live on the buttons so the landing app and CMS re-renders share them.
+export function applyServiceView(doc,language='en'){
+ const grid=doc.querySelector('.services-grid');if(!grid)return;
+ const filter=doc.querySelector('[data-filter][aria-pressed=true]')?.dataset.filter||'all';
+ const more=doc.querySelector('#services-more'),toggle=more?.querySelector('button'),expanded=toggle?.getAttribute('aria-expanded')==='true';
+ const matching=[...grid.children].filter(card=>filter==='all'||card.dataset.category===filter);
+ for(const card of grid.children){const index=matching.indexOf(card);card.hidden=index<0||!expanded&&index>=SERVICE_PREVIEW_LIMIT}
+ if(!toggle)return;
+ more.hidden=matching.length<=SERVICE_PREVIEW_LIMIT;
+ const vi=language==='vi';
+ toggle.querySelector('span').textContent=expanded?(vi?'Thu gọn danh sách dịch vụ':'Show fewer services'):(vi?`Xem tất cả ${matching.length} dịch vụ`:`View all ${matching.length} services`);
+}
 export function renderPublicCms({doc,entries,language='en',news}){
  const t=(en,vi)=>language==='vi'?vi:en;
  const services=items(entries,'service'),cards=doc.querySelector('.services-grid');
  const activeSlot=slot=>entries.some(e=>e.kind==='landing'&&e.data?.slot===slot);
  for(const [slot,selector]of [['hero','#visa-service-discovery'],['services','#services'],['process','#process'],['about','#about'],['faq','#faq'],['contact','#contact']]){const node=doc.querySelector(selector);if(node)node.hidden=!activeSlot(slot);}
  const allFilter=doc.querySelector('[data-filter=all]');if(allFilter)allFilter.textContent=t(`All services · ${services.length}`,`Tất cả dịch vụ · ${services.length}`);
- if(cards){cards.replaceChildren(...services.map(entry=>{
+ if(cards){cards.replaceChildren(...newestFirst(services).map(entry=>{
   const card=el(doc,'article','',{class:'service-card','data-category':entry.data?.category||'documents','data-service':entry.slug});
   card.append(el(doc,'h3',copy(entry,'title',language)),el(doc,'p',copy(entry,'summary',language)));
   const url=publicCmsImage(entry.data?.image_url,doc.location.origin);if(url){const image=el(doc,'img','',{src:url,alt:entry.data?.[`image_alt_${language}`]||copy(entry,'title',language),loading:'lazy'});card.prepend(image)}
   const ul=el(doc,'ul','',{class:'service-list'});for(const value of lines(entry.data?.[`includes_${language}`]))ul.append(el(doc,'li',value));card.append(ul,el(doc,'button',t('Explore service','Xem dịch vụ'),{class:'service-link',type:'button','data-open-cms-service':entry.slug}));return card;
- }));const active=doc.querySelector('[data-filter][aria-pressed=true]')?.dataset.filter||'all';for(const card of cards.children)card.hidden=active!=='all'&&card.dataset.category!==active;const filterStatus=doc.querySelector('#filter-status');if(filterStatus)filterStatus.textContent=t(`${[...cards.children].filter(c=>!c.hidden).length} services shown`,`${[...cards.children].filter(c=>!c.hidden).length} dịch vụ đang hiển thị`);}
+ }));applyServiceView(doc,language);const filterStatus=doc.querySelector('#filter-status');if(filterStatus)filterStatus.textContent=t(`${[...cards.children].filter(c=>!c.hidden).length} services shown`,`${[...cards.children].filter(c=>!c.hidden).length} dịch vụ đang hiển thị`);}
  const faq=doc.querySelector('.faq-list');if(faq){const rows=items(entries,'faq');faq.replaceChildren(...rows.map((entry,index)=>{const node=el(doc,'details');if(index===0)node.open=true;node.append(el(doc,'summary',copy(entry,'title',language)),el(doc,'p',copy(entry,'body',language)));return node}));doc.querySelector('#faq').hidden=!rows.length||!activeSlot('faq')}
  const process=doc.querySelector('.process-grid');if(process){const rows=items(entries,'process');process.replaceChildren(...rows.map((entry,index)=>{const node=el(doc,'li');node.append(el(doc,'div',String(index+1).padStart(2,'0'),{class:'step-top'}),el(doc,'h3',copy(entry,'title',language)),el(doc,'p',copy(entry,'body',language)),el(doc,'span',entry.data?.[`label_${language}`]||'',{class:'step-label'}));return node}));doc.querySelector('#process').hidden=!rows.length||!activeSlot('process')}
  const overrides=cmsCopyOverrides(entries)[language];for(const node of doc.querySelectorAll('[data-i18n]')){const key=node.dataset.i18n;if(Object.hasOwn(overrides,key))node.textContent=overrides[key]}

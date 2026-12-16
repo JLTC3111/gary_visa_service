@@ -63,7 +63,7 @@
   display: block;
   width: var(--ss-width);
   height: var(--ss-height);
-  border-radius: calc(var(--ss-height) / 2);
+  border-radius: calc(var(--ss-height) / 3);
   background: var(--ss-track);
   box-shadow: inset 0 0 0 1px var(--ss-line);
   transition: background-color 320ms ease;

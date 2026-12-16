@@ -92,6 +92,35 @@ test('hero selection stays synchronized with the existing CMS detail and enquiry
   d.querySelector('#service-enquire').click();assert.equal(d.querySelector('#enquiry-service').value,'work');
  }finally{h.dom.window.close();assert.deepEqual(h.errors,[])}
 });
+test('services show the four newest published cards and the toggle expands and collapses every service',async()=>{
+ const h=await publicPage();try{
+  const {d,w}=h,{renderPublicCms,renderServiceCms}=await import('../dist/cms-public.js');
+  const {renderLatestArticles}=await import('../dist/cms-articles.js');
+  const service=(slug,day,category)=>({id:slug,kind:'service',slug,title_en:slug,title_vi:slug,summary_en:'Published service.',summary_vi:'Dịch vụ đã đăng.',published_at:`2026-12-0${day}T00:00:00Z`,data:{category,service_type:'documents'}});
+  const entries=[service('one',1,'travel'),service('two',2,'documents'),service('three',3,'settle'),service('four',4,'documents'),service('five',5,'documents'),service('six',6,'documents')];
+  w.__cms={db:{},loadHomepageCms:async()=>({content:entries,news:{entries:[],state:'ready'}}),renderPublicCms,renderServiceCms,renderLatestArticles};
+  const source=(await readFile(new URL('../dist/cms-public-bootstrap.js',import.meta.url),'utf8')).replace(/^import .*;\n/gm,'');
+  await w.eval(`(async()=>{const {db,loadHomepageCms,renderPublicCms,renderServiceCms,renderLatestArticles}=window.__cms;${source}})()`);
+  await new Promise(resolve=>setImmediate(resolve));
+  const visible=()=>[...d.querySelectorAll('.service-card:not([hidden])')].map(card=>card.dataset.service);
+  const more=d.querySelector('#services-more'),toggle=d.querySelector('#services-toggle');
+  assert.deepEqual(visible(),['six','five','four','three']);
+  assert.equal(more.hidden,false);assert.equal(toggle.textContent,'View all 6 services');
+  toggle.click();
+  assert.equal(toggle.getAttribute('aria-expanded'),'true');
+  assert.deepEqual(visible(),['six','five','four','three','two','one']);
+  assert.equal(toggle.textContent,'Show fewer services');
+  assert.equal(d.querySelector('#filter-status').textContent,'6 services shown');
+  d.querySelector('[data-lang="vi"]').click();
+  assert.equal(toggle.textContent,'Thu gọn danh sách dịch vụ');
+  assert.deepEqual(visible(),['six','five','four','three','two','one'],'a language change keeps the expanded list');
+  d.querySelector('[data-filter="documents"]').click();
+  assert.deepEqual(visible(),['six','five','four','two']);assert.equal(more.hidden,true);
+  d.querySelector('[data-filter="all"]').click();toggle.click();
+  assert.deepEqual(visible(),['six','five','four','three']);
+  assert.equal(toggle.textContent,'Xem tất cả 6 dịch vụ');
+ }finally{h.dom.window.close();assert.deepEqual(h.errors,[])}
+});
 test('hero service selection supports keyboard type-ahead and opens the selected service',async()=>{
  const h=await publicPage(),controls=initFormControls(h.d);
  try{

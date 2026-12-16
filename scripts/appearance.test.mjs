@@ -68,8 +68,15 @@ test('Squish Switch uses Visa’s existing preferences, localized accessible sta
     const languageRow = group.querySelector('.preferences-language-row');
     assert.equal(group.previousElementSibling.className, 'preferences-heading');
     assert.ok(languageRow.contains(language));
-    assert.equal(languageRow.nextElementSibling.contains(effects), true);
+    const controls = languageRow.querySelector('.preferences-switch-controls');
+    assert.equal(controls.firstElementChild, language.parentElement);
+    assert.equal(controls.lastElementChild, effects.parentElement);
+    assert.equal(languageRow.querySelector('[data-preferences-visual]').textContent, 'Visual');
+    assert.equal(languageRow.querySelector('[data-preferences-language]').nextElementSibling, languageRow.querySelector('[data-preferences-visual]'));
     assert.match(css, /@media\(max-width:760px\)\s*\{[\s\S]*?\.preferences-language-row \{ display:grid;/);
+    assert.match(css, /\.preferences-language\[data-squish-ready\] > \.squish-switch \{ --ss-width:76px; \}/);
+    assert.match(css, /\.preferences-switch-controls \{ display:flex;align-items:center;justify-content:space-between;flex-basis:100%;width:100%;gap:12px; \}/);
+    assert.match(css, /\.preferences-language-row \{ display:grid;grid-template-columns:minmax\(0,1fr\) auto;align-items:baseline;/);
     assert.deepEqual([...group.querySelectorAll('[role=switch]')], [language, effects]);
     assert.equal(group.querySelector('legend').textContent, 'Language and visual effects');
     h.trigger.click();
@@ -303,6 +310,7 @@ test('all languages, appearance modes and effects combinations persist independe
       assert.equal(h.panel.querySelector('[data-theme-choice][aria-pressed="true"]').dataset.themeChoice, theme);
       assert.equal(h.panel.querySelector('[data-effects-choice][aria-pressed="true"]').dataset.effectsChoice, effects);
       assert.equal(h.panel.querySelector('[data-preferences-appearance]').textContent, locale === 'vi' ? 'Giao diện' : 'Appearance');
+      assert.equal(h.panel.querySelector('[data-preferences-visual]').textContent, locale === 'vi' ? 'Hiệu ứng' : 'Visual');
       assert.equal(h.trigger.getAttribute('aria-label'), locale === 'vi' ? 'Tùy chọn website' : 'Website preferences');
       saved = storedValues(h);
       assert.deepEqual(saved, { 'gary-language': locale, 'gary-visa-theme': theme, 'gary-visa-effects': effects });
