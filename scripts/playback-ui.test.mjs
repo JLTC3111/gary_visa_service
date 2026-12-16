@@ -49,13 +49,14 @@ test('playback action labels, icons and guidance follow the actual active/paused
     assert.equal(h.button.getAttribute('aria-label'),'Pause animation');
     assert.equal(h.button.getAttribute('title'),'Pause animation');
     assert.equal(h.button.querySelector('[data-playback-symbol]').getAttribute('href'),'#i-pause');
-    assert.match(h.d.querySelector('[data-effects-hint]').textContent,/Click the road to pause.*hold to accelerate/);
+    assert.equal(h.d.querySelector('[data-effects-hint]').hidden,true);
+    assert.equal(h.d.querySelector('[data-effects-hint]').textContent,'');
     h.status('paused');
     assert.equal(h.button.getAttribute('aria-label'),'Play animation');
     assert.equal(h.button.getAttribute('title'),'Play animation');
     assert.equal(h.button.querySelector('[data-playback-symbol]').getAttribute('href'),'#i-play');
-    assert.equal(h.d.querySelector('[data-effects-hint]').textContent,'Click the road or press Play to resume.');
-    assert.doesNotMatch(h.d.querySelector('[data-effects-hint]').textContent,/accelerate/);
+    assert.equal(h.d.querySelector('[data-effects-hint]').hidden,true);
+    assert.equal(h.d.querySelector('[data-effects-hint]').textContent,'');
   } finally {h.close();}
 });
 
@@ -65,9 +66,11 @@ test('Vietnamese playback labels and paused guidance translate without changing 
     const links=[...h.hero.querySelectorAll('a')].map(a=>a.getAttribute('href'));
     h.status('active'); h.d.documentElement.lang='vi'; h.d.dispatchEvent(new h.w.CustomEvent('gary:language'));
     assert.equal(h.button.getAttribute('aria-label'),'Tạm dừng hoạt ảnh');
-    assert.match(h.d.querySelector('[data-effects-hint]').textContent,/tạm dừng.*Nhấn giữ/);
+    assert.equal(h.d.querySelector('[data-effects-hint]').hidden,true);
+    assert.equal(h.d.querySelector('[data-effects-hint]').textContent,'');
     h.status('paused'); assert.equal(h.button.getAttribute('aria-label'),'Phát hoạt ảnh');
-    assert.equal(h.d.querySelector('[data-effects-hint]').textContent,'Nhấp vào đường hoặc nhấn Phát để tiếp tục.');
+    assert.equal(h.d.querySelector('[data-effects-hint]').hidden,true);
+    assert.equal(h.d.querySelector('[data-effects-hint]').textContent,'');
     const shortcut=h.hero.querySelector('[data-open-preferences="effects"]');
     assert.equal(shortcut.textContent,'Tùy chọn hiệu ứng');
     shortcut.click();

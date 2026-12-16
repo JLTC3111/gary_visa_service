@@ -48,8 +48,10 @@ export function mountHeroGallery(gallery, dialog, images = photos) {
     const language = document.documentElement.lang === 'vi' ? 'vi' : 'en';
     const text = copy[language];
     gallery.setAttribute('aria-label', text.label);
-    pause.setAttribute('aria-label', userPaused ? text.resume : text.pause);
-    pause.querySelector('use').setAttribute('href', userPaused ? '#i-play' : '#i-pause');
+    if (pause) {
+      pause.setAttribute('aria-label', userPaused ? text.resume : text.pause);
+      pause.querySelector('use').setAttribute('href', userPaused ? '#i-play' : '#i-pause');
+    }
     images.forEach((photo, index) => {
       thumbnails[index].setAttribute('aria-label', photo.alt[language]);
       loopTiles[index].setAttribute('aria-label', photo.alt[language]);
@@ -73,7 +75,8 @@ export function mountHeroGallery(gallery, dialog, images = photos) {
     }
     gallery.toggleAttribute('data-overflow', overflow);
     gallery.toggleAttribute('data-loop', loop);
-    copies.hidden = pause.hidden = !loop;
+    copies.hidden = !loop;
+    if (pause) pause.hidden = !loop;
     if (loop && !wasLooping && viewport.scrollLeft > 0) {
       startNativeScroll();
       resumeLoop();
@@ -134,6 +137,7 @@ export function mountHeroGallery(gallery, dialog, images = photos) {
     restoreFocus(tile) {
       const index = Number(tile?.dataset.photoIndex);
       const target = findThumbnail(index, tile) || thumbnails[index] || pause;
+    if (!target) return;
       if (target.parentElement === copies) {
         target.removeAttribute('aria-hidden');
         target.addEventListener('blur', () => target.setAttribute('aria-hidden', 'true'), {once: true});
@@ -167,7 +171,7 @@ export function mountHeroGallery(gallery, dialog, images = photos) {
     const animation = loopAnimation();
     if (animation) animation.currentTime = (rect.left - primary.getBoundingClientRect().left) / pixelsPerSecond * 1000;
   });
-  pause.addEventListener('click', () => {
+  pause?.addEventListener('click', () => {
     userPaused = !userPaused;
     gallery.toggleAttribute('data-paused', userPaused);
     updateLabels();

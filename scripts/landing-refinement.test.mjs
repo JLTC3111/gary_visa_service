@@ -115,7 +115,8 @@ test('lightbox geometry uses the visible thumbnail crop, then fits the whole pho
   assert.equal(first.clipPath, 'inset(350px 60px 270px 690px round 8px)');
   assert.equal(first.transform, `translate(680px, ${350-15*.9}px) scale(${260/1200})`);
   assert.deepEqual(photoPose(photo, rect(100,100,800,600), screen), {
-    clipPath: 'inset(100px 100px 100px 100px round 0px)', transform: `translate(100px, 100px) scale(${2/3})`
+    clipPath: 'inset(100px 100px 100px 100px round 0px)', transform: `translate(100px, 100px) scale(${2/3})`,
+    bounds: {left: 100, top: 100, width: 800, height: 600}
   });
 });
 
@@ -182,7 +183,8 @@ test('native gallery touch scroll hands its position back to the loop after the 
     Object.defineProperty(viewport,'clientWidth',{value:300});
     mountHeroGallery(gallery,dialog);
     assert.equal(gallery.hasAttribute('data-loop'),true);
-    assert.equal(gallery.querySelector('.visa-gallery-pause').hidden,false);
+    assert.equal(gallery.querySelector('.visa-gallery-pause'),null);
+    assert.equal(gallery.querySelector('[data-gallery-copies]').hidden,false);
     viewport.dispatchEvent(new w.TouchEvent('touchstart',{bubbles:true}));
     assert.equal(gallery.hasAttribute('data-browsing'),true);
     assert.equal(viewport.scrollLeft,30);

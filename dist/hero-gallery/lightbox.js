@@ -14,7 +14,8 @@ export function photoPose(photo, rect, viewport, crop) {
     viewport.bottom - clip.bottom, clip.left - viewport.left];
   return {
     transform: `translate(${left - viewport.left}px, ${top - viewport.top}px) scale(${scale})`,
-    clipPath: `inset(${insets.map(value => `${Math.max(0, value)}px`).join(' ')} round ${crop?.radius ?? '0px'})`
+    clipPath: `inset(${insets.map(value => `${Math.max(0, value)}px`).join(' ')} round ${crop?.radius ?? '0px'})`,
+    bounds: {left, top, width, height}
   };
 }
 
@@ -30,6 +31,7 @@ export function mountPhotoLightbox(dialog, {photos, measureThumbnail, findThumbn
   const counter = dialog.querySelector('.visa-lightbox-counter');
   const controls = [...dialog.querySelectorAll('[data-gallery-controls]')];
   const closeButton = dialog.querySelector('[data-gallery-close]');
+  const desktopClose = browser.matchMedia?.('(min-width: 761px)');
   const previous = dialog.querySelector('[data-previous]');
   const next = dialog.querySelector('[data-next]');
   const filmstrip = dialog.querySelector('.visa-lightbox-filmstrip');
@@ -130,8 +132,28 @@ export function mountPhotoLightbox(dialog, {photos, measureThumbnail, findThumbn
     lifted?.setAttribute('data-lifted', '');
   }
 
+  function syncCloseButton() {
+    closeButton.hidden = desktopClose?.matches === true;
+  }
+
+  function focusOpenControl() {
+    if (!closeButton.hidden) { closeButton.focus({preventScroll: true}); return; }
+    const fallback = dialog.querySelector('button:not([hidden])');
+    (fallback || dialog).focus({preventScroll: true});
+  }
+
   function fullPose(index) {
     return photoPose(photos[index], fit.getBoundingClientRect(), dialog.getBoundingClientRect());
+  }
+
+  function anchorControls(pose) {
+    const {left, top, width, height} = pose.bounds;
+    const view = dialog.getBoundingClientRect();
+    dialog.style.setProperty('--lightbox-photo-left', `${left}px`);
+    dialog.style.setProperty('--lightbox-photo-top', `${top}px`);
+    dialog.style.setProperty('--lightbox-photo-width', `${width}px`);
+    dialog.style.setProperty('--lightbox-photo-height', `${height}px`);
+    dialog.style.setProperty('--lightbox-view-right', `${view.right}px`);
   }
 
   function thumbnailPose(index, thumbnail) {
@@ -172,10 +194,12 @@ export function mountPhotoLightbox(dialog, {photos, measureThumbnail, findThumbn
     controls.forEach(node => { node.style.opacity = '0'; });
     // The document's reserved scrollbar gutter must not shrink the top-layer dialog.
     dialog.style.width = `${browser.innerWidth}px`;
+    syncCloseButton();
     dialog.showModal();
-    closeButton.focus({preventScroll: true});
+    focusOpenControl();
     lift(tile);
     const end = fullPose(index);
+    anchorControls(end);
     const travels = thumbnail && !reduceMotion?.matches;
     const start = travels ? thumbnailPose(index, thumbnail) : end;
     const duration = travels ? 520 : 140;
@@ -238,7 +262,9 @@ export function mountPhotoLightbox(dialog, {photos, measureThumbnail, findThumbn
     outgoing.frame.setAttribute('aria-hidden', 'true');
     selected = index;
     active = makeLayer(index);
-    place(active, fullPose(index));
+    const pose = fullPose(index);
+    place(active, pose);
+    anchorControls(pose);
     updateLabels();
     showFullPhoto(active);
     const duration = reduceMotion?.matches ? 115 : 240;
@@ -269,7 +295,11 @@ export function mountPhotoLightbox(dialog, {photos, measureThumbnail, findThumbn
     active.frame.style.opacity = backdrop.style.opacity = '1';
     active.frame.style.transform = 'none';
     controls.forEach(node => { node.style.opacity = '1'; });
-    place(active, fullPose(selected));
+    syncCloseButton();
+    if (closeButton.hidden && document.activeElement === closeButton) focusOpenControl();
+    const pose = fullPose(selected);
+    place(active, pose);
+    anchorControls(pose);
     settleOpening();
   }
 

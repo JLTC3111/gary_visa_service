@@ -1,6 +1,6 @@
 const copy = {
-  en: { preferences: 'Website preferences', close: 'Close preferences', switches: 'Language and visual effects', language: 'Language', theme: 'Appearance', light: 'Light', dark: 'Dark', automatic: 'Auto', effects: 'Visual effects', on: 'On', off: 'Off', help: 'Turn off the animated highway to save graphics power.', shortcut: 'Visual settings', hint: 'Click the road to pause. Press and hold to accelerate.', pausedHint: 'Click the road or press Play to resume.', play: 'Play animation', pause: 'Pause animation', unavailable: 'Static view. Animation is unavailable on this device.' },
-  vi: { preferences: 'Tùy chọn website', close: 'Đóng tùy chọn', switches: 'Ngôn ngữ và hiệu ứng', language: 'Ngôn ngữ', theme: 'Giao diện', light: 'Sáng', dark: 'Tối', automatic: 'Tự động', effects: 'Hiệu ứng', on: 'Bật', off: 'Tắt', help: 'Tắt đường cao tốc chuyển động để tiết kiệm tài nguyên đồ họa.', shortcut: 'Tùy chọn hiệu ứng', hint: 'Nhấp vào đường để tạm dừng. Nhấn giữ để tăng tốc.', pausedHint: 'Nhấp vào đường hoặc nhấn Phát để tiếp tục.', play: 'Phát hoạt ảnh', pause: 'Tạm dừng hoạt ảnh', unavailable: 'Hình nền tĩnh. Thiết bị này không hỗ trợ hoạt ảnh.' }
+  en: { preferences: 'Website preferences', close: 'Close preferences', switches: 'Language and visual effects', language: 'Language', theme: 'Appearance', light: 'Light', dark: 'Dark', automatic: 'Auto', effects: 'Visual effects', on: 'On', off: 'Off', help: 'Turn off the animated highway to save graphics power.', shortcut: 'Visual settings', hint: '', pausedHint: '', play: 'Play animation', pause: 'Pause animation', unavailable: 'Static view. Animation is unavailable on this device.' },
+  vi: { preferences: 'Tùy chọn website', close: 'Đóng tùy chọn', switches: 'Ngôn ngữ và hiệu ứng', language: 'Ngôn ngữ', theme: 'Giao diện', light: 'Sáng', dark: 'Tối', automatic: 'Tự động', effects: 'Hiệu ứng', on: 'Bật', off: 'Tắt', help: 'Tắt đường cao tốc chuyển động để tiết kiệm tài nguyên đồ họa.', shortcut: 'Tùy chọn hiệu ứng', hint: '', pausedHint: '', play: 'Phát hoạt ảnh', pause: 'Tạm dừng hoạt ảnh', unavailable: 'Hình nền tĩnh. Thiết bị này không hỗ trợ hoạt ảnh.' }
 };
 const preferencesRoot = document.querySelector('.visa-preferences');
 const panel = document.getElementById('visa-preferences-panel');
@@ -31,8 +31,9 @@ function renderEffectsGuidance() {
   const available = enabled && ['active', 'paused'].includes(visualStatus);
   const playing = visualStatus === 'active';
   document.querySelectorAll('[data-effects-hint]').forEach(node => {
-    node.hidden = !available;
-    node.textContent = playing ? t.hint : t.pausedHint;
+    const text = playing ? t.hint : t.pausedHint;
+    node.hidden = !available || !text;
+    node.textContent = text;
   });
   document.querySelectorAll('[data-effects-fallback]').forEach(node => node.hidden = !enabled || visualStatus !== 'unavailable');
   document.querySelectorAll('[data-playback-control]').forEach(button => {
@@ -63,7 +64,6 @@ function renderPreferences() {
     button.setAttribute('aria-pressed', String((button.dataset.effectsChoice === 'on') === preferences.effects));
   });
   document.querySelectorAll('[data-open-preferences="effects"]').forEach(button => button.textContent = t.shortcut);
-  document.querySelectorAll('[data-effects-hint]').forEach(node => node.textContent = t.hint);
   document.querySelectorAll('[data-effects-fallback]').forEach(node => node.textContent = t.unavailable);
   renderEffectsGuidance();
 }

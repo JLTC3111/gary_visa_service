@@ -322,19 +322,18 @@ test('all languages, appearance modes and effects combinations persist independe
   }
 });
 
-test('acceleration guidance starts hidden and only appears for an enabled, rendered highway', () => {
-  assert.match(html, /<p data-effects-hint hidden>/);
+test('empty acceleration guidance stays hidden for every highway state', () => {
+  assert.match(html, /<p data-effects-hint hidden><\/p>/);
   assert.match(css, /html:not\(\[data-visa-effects=on\]\)\s+\.visa-public\s+\[data-effects-hint\]\s*\{\s*display:none/);
   const h = environment({ stored: { 'gary-visa-effects': 'off' } });
   try {
     const hint = h.d.querySelector('[data-effects-hint]');
-    for (const value of ['idle', 'loading', 'active', 'paused', 'unavailable']) { status(h, value); assert.equal(hint.hidden, true); }
+    for (const value of ['idle', 'loading', 'active', 'paused', 'unavailable']) { status(h, value); assert.equal(hint.hidden, true); assert.equal(hint.textContent, ''); }
     h.d.querySelector('[data-effects-choice="on"]').click();
     assert.equal(hint.hidden, true, 'unavailable animation never displays acceleration guidance');
-    for (const value of ['idle', 'loading']) { status(h, value); assert.equal(hint.hidden, true); }
-    for (const value of ['active', 'paused']) { status(h, value); assert.equal(hint.hidden, false); }
+    for (const value of ['idle', 'loading', 'active', 'paused']) { status(h, value); assert.equal(hint.hidden, true); assert.equal(hint.textContent, ''); }
     h.d.querySelector('[data-effects-choice="off"]').click();
-    assert.equal(hint.hidden, true, 'Off immediately hides a previously active instruction');
+    assert.equal(hint.hidden, true, 'Off keeps empty guidance hidden');
     status(h, 'active'); assert.equal(hint.hidden, true, 'late readiness cannot show instructions after Off');
   } finally { h.dom.window.close(); }
 });
@@ -379,7 +378,7 @@ test('unified controls preserve the real lazy lifecycle: no disabled import, no 
     h.d.querySelector('[data-effects-choice="on"]').click();
     await settle(); ready();
     assert.deepEqual(calls, { loads: 1, mounts: 1, unmounts: 0 });
-    assert.equal(h.d.querySelector('[data-effects-hint]').hidden, false);
+    assert.equal(h.d.querySelector('[data-effects-hint]').hidden, true);
     h.d.querySelector('[data-theme-choice="light"]').click();
     h.d.querySelector('[data-lang="en"]').click();
     await settle();
