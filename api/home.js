@@ -1,8 +1,13 @@
 import {readFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
 import {ui,vi} from '../dist/content.js';
 import {homeSeo,visaOrigin} from '../dist/home-seo.js';
 
-const shell = readFile(new URL('../dist/index.html',import.meta.url),'utf8');
+const shell = readFile(new URL('../dist/index.html',import.meta.url),'utf8').catch(error=>{
+  if(error.code!=='ENOENT')throw error;
+  // A bundled Netlify function can live outside the original api directory.
+  return readFile(resolve(process.env.LAMBDA_TASK_ROOT||process.cwd(),'dist/index.html'),'utf8');
+});
 const escape = text => String(text).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const translate = key => vi[key] ?? ui.vi[key] ?? ui.en[key];
 
