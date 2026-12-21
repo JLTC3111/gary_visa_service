@@ -18,10 +18,23 @@ const english={};
 $$('[data-p]').forEach(node=>{english[node.dataset.p]??=node.textContent.trim()});
 $$('[data-p-placeholder]').forEach(node=>{english[node.dataset.pPlaceholder]??=node.placeholder});
 const params=new URL(location.href).searchParams;
+const authHash=new URLSearchParams(location.hash.slice(1));
+let pendingRecoveryToken=(authHash.get('type')||params.get('type'))==='recovery'
+ ? (authHash.get('token_hash')||params.get('token_hash')) : null;
+const recoveryLink=params.get('flow')==='recovery'||!!pendingRecoveryToken||authHash.get('type')==='recovery';
+const initialAuthError=authHash.has('error')||params.has('error');
+let recoveryBootstrap=recoveryLink;
+function clearRecoveryUrl(){
+ const url=new URL(location.href);
+ for(const key of ['flow','code','token_hash','type','error','error_code','error_description'])url.searchParams.delete(key);
+ if(authHash.has('token_hash')||authHash.has('error')||authHash.has('access_token'))url.hash='';
+ history.replaceState(history.state,'',url.href);
+}
+if(pendingRecoveryToken)clearRecoveryUrl();
 let currentStaffViewUrl=location.href;
 let language='en';try{language=localStorage.getItem('gary-language')==='vi'?'vi':'en'}catch{}
 if(params.get('lang'))language=params.get('lang')==='vi'?'vi':'en';
-const state={user:null,role:null,access:null,profile:null,mode:'signin',area:params.get('area')==='staff'?'staff':'customer',view:'applications',page:0,total:0,cases:[],customerPage:0,customerTotal:0,customers:[],caseId:null,currentCase:null,caseData:null,tab:'overview',editingId:null,generation:0,loading:false,recovery:params.get('flow')==='recovery'};
+const state={user:null,role:null,access:null,profile:null,mode:'signin',area:params.get('area')==='staff'?'staff':'customer',view:'applications',page:0,total:0,cases:[],customerPage:0,customerTotal:0,customers:[],caseId:null,currentCase:null,caseData:null,tab:'overview',editingId:null,generation:0,loading:false,recovery:false};
 const PAGE_SIZE=20;
 const requestIntakeKinds=['application','unreviewed'];
 const t=key=>portalCopy[language]?.[key]??portalCopy.en[key]??english[key]??key;
@@ -93,25 +106,40 @@ const updateLanguageSwitch=mountLanguageSwitch($('#portal-language'),language,ne
 
 function renderAuth(){
  updateDocumentTitle();
- const mode=state.mode,isSignup=mode==='signup',isReset=mode==='reset',isRecovery=mode==='recovery';
+ const mode=state.mode,isSignup=mode==='signup',isReset=mode==='reset',isRecovery=mode==='recovery',isVerify=mode==='verify';
  $$('[data-area]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.area===state.area)));
  const keys=isRecovery?['recoveryEyebrow','recoveryTitle','recoveryIntro','recoveryButton']:isReset?['resetEyebrow','resetTitle','resetIntro','resetButton']:isSignup?['signupEyebrow','signupTitle','signupIntro','signupButton']:state.area==='staff'?['staffWelcome','staffSigninTitle','staffSigninIntro','signin']:['welcomeBack','signinTitle','signinIntro','signin'];
  ['#auth-eyebrow','#auth-title','#auth-description','#auth-submit-label'].forEach((selector,index)=>{$(selector).textContent=t(keys[index])});
+ if(isVerify){
+  $('#auth-eyebrow').textContent=t('recoveryEyebrow');
+  $('#auth-title').textContent=t('recoveryTitle');
+  $('#auth-description').textContent=language==='vi'?'Xác nhận liên kết email để thiết lập mật khẩu mới.':'Confirm your email link to choose a new password.';
+  $('#auth-submit-label').textContent=language==='vi'?'Tiếp tục đặt lại mật khẩu':'Continue password reset';
+ }
+ $$('[data-area]').forEach(button=>button.disabled=isRecovery||isVerify);
  if(isRecovery)$('#auth-submit').dataset.buttonVariant='save';else delete $('#auth-submit').dataset.buttonVariant;
  $('#signup-name-field').hidden=!isSignup;$('#auth-name').required=isSignup;
- $('#auth-email').closest('.form-field').hidden=isRecovery;$('#auth-email').required=!isRecovery;
- $('#password-field').hidden=isReset;$('#auth-password').required=!isReset;$('#auth-password').minLength=isSignup||isRecovery?12:1;$('#auth-password').autocomplete=isSignup||isRecovery?'new-password':'current-password';
+ $('#auth-email').closest('.form-field').hidden=isRecovery||isVerify;$('#auth-email').required=!(isRecovery||isVerify);
+ $('#password-field').hidden=isReset||isVerify;$('#auth-password').required=!(isReset||isVerify);$('#auth-password').minLength=isSignup||isRecovery?12:1;$('#auth-password').autocomplete=isSignup||isRecovery?'new-password':'current-password';
  $('label[for=auth-password]').textContent=t(isRecovery?'newPassword':'password');
  $('#password-hint').hidden=!(isSignup||isRecovery);$('#forgot-password').hidden=mode!=='signin';
- $('#auth-mode-switch').hidden=state.area==='staff'||isReset||isRecovery;
+ $('#auth-mode-switch').hidden=state.area==='staff'||isReset||isRecovery||isVerify;
  $('#auth-mode-switch>span').textContent=t(isSignup?'alreadyAccount':'newHere');$('#signup-toggle').textContent=t(isSignup?'signin':'createAccount');
- $('#back-signin').hidden=!(isReset||isRecovery);$('#staff-access-note').hidden=state.area!=='staff';
+ $('#back-signin').hidden=!(isReset||isRecovery||isVerify);$('#staff-access-note').hidden=state.area!=='staff';
 }
 function setAuthMode(mode){state.mode=mode;feedback('#auth-notice','');$('#auth-password').value='';$('#auth-password').type='password';$('#toggle-password').setAttribute('aria-pressed','false');renderAuth();$('#toggle-password').textContent=t('show')}
-$$('[data-area]').forEach(button=>button.addEventListener('click',()=>{state.area=button.dataset.area;setAuthMode('signin');if(state.user)loadWorkspace()}));
+$$('[data-area]').forEach(button=>button.addEventListener('click',()=>{if(state.recovery||pendingRecoveryToken||recoveryBootstrap)return;state.area=button.dataset.area;setAuthMode('signin');if(state.user)loadWorkspace()}));
 $('#signup-toggle').addEventListener('click',()=>setAuthMode(state.mode==='signup'?'signin':'signup'));
 $('#forgot-password').addEventListener('click',()=>setAuthMode('reset'));
-$('#back-signin').addEventListener('click',()=>{state.recovery=false;setAuthMode('signin')});
+$('#back-signin').addEventListener('click',async()=>{
+ pendingRecoveryToken=null;recoveryBootstrap=false;clearRecoveryUrl();
+ if(state.recovery){
+  const {error}=await db.auth.signOut({scope:'local'});
+  if(error){feedback('#auth-notice',errorKey(error),true);return;}
+  resetWorkspace();
+ }
+ state.recovery=false;setAuthMode('signin');
+});
 $('#toggle-password').addEventListener('click',()=>{const show=$('#auth-password').type==='password';$('#auth-password').type=show?'text':'password';$('#toggle-password').setAttribute('aria-pressed',String(show));$('#toggle-password').setAttribute('aria-label',t(show?'hide':'show'));$('#toggle-password').textContent=t(show?'hide':'show')});
 
 $('#auth-form').addEventListener('submit',async event=>{
@@ -119,13 +147,22 @@ $('#auth-form').addEventListener('submit',async event=>{
  await busy(form,async()=>{const stopConnection=startConnectionLattice(form);try{
   const email=$('#auth-email').value.trim(),password=$('#auth-password').value;
   if(['signup','recovery'].includes(state.mode)&&(!/[A-Za-z]/.test(password)||!/[0-9]/.test(password)||password.length<12))throw new Error('weakPassword');
-  if(state.mode==='signup'){
+  if(state.mode==='verify'){
+   if(!pendingRecoveryToken)throw new Error('linkExpired');
+   const {data,error}=await db.auth.verifyOtp({token_hash:pendingRecoveryToken,type:'recovery'});
+   pendingRecoveryToken=null;recoveryBootstrap=false;
+   if(error||!data.session?.user){
+    setAuthMode('reset');feedback('#auth-notice','linkExpired',true);return;
+   }
+   beginRecovery(data.session.user);
+  }else if(state.mode==='signup'){
    const result=await db.auth.signUp({email,password,options:{data:{full_name:$('#auth-name').value.trim()},emailRedirectTo:authRedirect()}});if(result.error)throw result.error;$('#auth-password').value='';
    if(result.data.session){await loadWorkspace()}else{setAuthMode('signin');feedback('#auth-notice','signupSent')}
   }else if(state.mode==='reset'){
    const redirect=new URL(authRedirect());redirect.searchParams.set('flow','recovery');const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:redirect.href});if(error)throw error;feedback('#auth-notice','resetSent');
   }else if(state.mode==='recovery'){
-   const {error}=await db.auth.updateUser({password});if(error)throw error;state.recovery=false;const signedOut=await db.auth.signOut({scope:'local'});if(signedOut.error)throw signedOut.error;resetWorkspace();setAuthMode('signin');feedback('#auth-notice','passwordChanged');
+   if(!state.recovery)throw new Error('linkExpired');
+   const {error}=await db.auth.updateUser({password});if(error)throw error;const signedOut=await db.auth.signOut({scope:'local'});if(signedOut.error)throw signedOut.error;state.recovery=false;resetWorkspace();setAuthMode('signin');feedback('#auth-notice','passwordChanged');
   }else{
    const {error}=await db.auth.signInWithPassword({email,password});if(error)throw error;$('#auth-password').value='';await loadWorkspace();
   }
@@ -183,7 +220,7 @@ function signOut(){
 }
 for(const button of [$('#signout'),$('#error-signout')])button.addEventListener('click',()=>signOut().catch(()=>toast('genericError','error')));
 async function loadWorkspace(requested){
- if(state.loading)return;state.loading=true;const generation=++state.generation;setScreen('workspace-loading');
+ if(state.loading||state.recovery||pendingRecoveryToken||recoveryBootstrap)return;state.loading=true;const generation=++state.generation;setScreen('workspace-loading');
  try{
   const {data,error}=await db.auth.getUser();if(generation!==state.generation)return;if(error)throw error;if(!data.user){resetWorkspace();return}state.user=data.user;
   const access=unwrap(await db.rpc('gary_my_access'));if(generation!==state.generation)return;
@@ -536,9 +573,33 @@ $('#document-form').addEventListener('submit',async event=>{
 $('#case-document-list').addEventListener('click',async event=>{const button=event.target.closest('[data-document]');if(!button)return;const file=state.caseData?.documents.find(item=>item.id===button.dataset.document);if(!file)return;const popup=window.open('about:blank','_blank');if(popup)popup.opener=null;try{const data=unwrap(await db.storage.from(config.documentBucket).createSignedUrl(file.object_path,60));const url=new URL(data.signedUrl);if(url.origin!==new URL(config.supabaseUrl).origin)throw new Error('documentUnavailable');if(popup)popup.location.replace(url.href);else{$('#case-feedback').replaceChildren(element('a',{href:url.href,target:'_blank',rel:'noopener noreferrer'},t('openFile')))}}catch{popup?.close();feedback('#case-feedback','documentUnavailable',true)}});
 
 translate();
+function beginRecovery(user){
+ if(!user)return;
+ pendingRecoveryToken=null;recoveryBootstrap=false;clearRecoveryUrl();
+ if(!state.recovery){state.recovery=true;resetWorkspace();}
+ state.user=user;setScreen('auth-screen');setAuthMode('recovery');
+}
 db.auth.onAuthStateChange((event,session)=>{
- if(event==='SIGNED_OUT'){resetWorkspace();return}
- if(event==='PASSWORD_RECOVERY'){state.recovery=true;state.user=session?.user??null;state.mode='recovery';setScreen('auth-screen');renderAuth();return}
- if(['SIGNED_IN','TOKEN_REFRESHED','USER_UPDATED'].includes(event)&&session&&!state.recovery){if(!state.profile)queueMicrotask(()=>loadWorkspace());else schedulePermissionRefresh()}
+ if(event==='PASSWORD_RECOVERY'){beginRecovery(session?.user);return}
+ if(pendingRecoveryToken||recoveryBootstrap)return;
+ if(event==='SIGNED_OUT'){state.recovery=false;resetWorkspace();return}
+ if(['SIGNED_IN','TOKEN_REFRESHED','USER_UPDATED'].includes(event)&&session&&!state.recovery&&state.mode!=='reset'&&state.mode!=='verify'){if(!state.profile)queueMicrotask(()=>loadWorkspace());else schedulePermissionRefresh()}
 });
-try{const {data,error}=await db.auth.getSession();if(error)throw error;if(data.session){state.user=data.session.user;if(state.recovery){state.mode='recovery';setScreen('auth-screen');renderAuth()}else await loadWorkspace()}else{setScreen('auth-screen');if(new URLSearchParams(location.hash.slice(1)).has('error'))feedback('#auth-notice','linkExpired',true)}}catch{setScreen('auth-screen');feedback('#auth-notice','genericError',true)}
+try{
+ if(pendingRecoveryToken){
+  setScreen('auth-screen');setAuthMode('verify');
+ }else{
+  const {data,error}=await db.auth.getSession();
+  if(error)throw error;
+  if(!state.recovery){
+   if(recoveryLink||initialAuthError){
+    recoveryBootstrap=false;clearRecoveryUrl();setScreen('auth-screen');setAuthMode('reset');feedback('#auth-notice','linkExpired',true);
+   }else if(data.session){state.user=data.session.user;await loadWorkspace();}
+   else setScreen('auth-screen');
+  }
+ }
+}catch{
+ recoveryBootstrap=false;clearRecoveryUrl();setScreen('auth-screen');
+ if(recoveryLink){setAuthMode('reset');feedback('#auth-notice','linkExpired',true);}
+ else feedback('#auth-notice','genericError',true);
+}

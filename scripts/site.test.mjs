@@ -159,7 +159,7 @@ test('Visa public account menu keeps sign-in and verified routes distinct', asyn
  } finally { dom.window.close(); }
 });
 
-async function portalEnvironment(role='customer',url='http://localhost:4173/portal.html',cmsFactory=createAgencyCms,access=role==='staff'?{member:true,operations:'admin',cms:'admin'}:{member:false,operations:null,cms:null}){
+async function portalEnvironment(role='customer',url='http://localhost:4173/portal.html',cmsFactory=createAgencyCms,access=role==='staff'?{member:true,operations:'admin',cms:'admin'}:{member:false,operations:null,cms:null},authOverrides={}){
  const html=await readFile(new URL('../dist/portal.html',import.meta.url),'utf8');const dom=environment(html,url);mountStaffSidebar(dom.window.document);const w=dom.window;const calls=[];const profile={id:'customer-id',full_name:'Alex Customer',contact_email:'alex@example.test',phone:'',nationality:'',preferred_language:'en'};
  bindFeedbackDom(w);
  w.createProfileAvatar=createProfileAvatar;
@@ -172,6 +172,7 @@ async function portalEnvironment(role='customer',url='http://localhost:4173/port
   then(resolve,reject){let data=[];if(this.table==='gary_applications')data=this.singleRow?{...application,...this.values}:application.deleted_at?[]:[application];if(this.table==='gary_profiles')data=this.singleRow?profile:[profile];if(this.table==='gary_application_events')data=[{id:'event-1',status:'submitted',created_at:application.created_at}];return Promise.resolve({data:this.options.head?null:data,error:null,count:this.table==='gary_applications'?(application.deleted_at?0:1):0}).then(resolve,reject)}
  }
  const auth={getSession:async()=>({data:{session:null},error:null}),onAuthStateChange:()=>{},getUser:async()=>({data:{user:{id:'customer-id',email:'alex@example.test',user_metadata:{full_name:'Alex Customer'}}},error:null}),signInWithPassword:async values=>{calls.push({operation:'signin',values});return {data:{session:{}},error:null}},signUp:async values=>{calls.push({operation:'signup',values});return {data:{session:null},error:null}},signOut:async()=>({error:null})};
+ Object.assign(auth,authOverrides);
  w.__backend={db:{auth,storage:{from:()=>({})},rpc:async(name,args)=>{if(['gary_trash_record','gary_restore_record','gary_trash_directory'].includes(name)){calls.push({operation:'rpc',name,args});if(name==='gary_trash_record'&&args.p_kind==='case')application.deleted_at='2026-11-16T06:00:00Z';return {data:name==='gary_trash_directory'?{records:[],total:0}:{id:args.p_id,kind:args.p_kind,deleted_at:name==='gary_trash_record'?application.deleted_at:null},error:null}}if(name==='gary_my_access'||name==='gary_staff_access_list'){calls.push({operation:'rpc',name,args});return {data:name==='gary_my_access'?access:{members:[]},error:null}}return {data:name==='gary_staff_directory'?[]:role,error:null}},from:table=>new Query(table)},unwrap:result=>{if(result.error)throw result.error;return result.data},ensureProfile:async()=>profile,EDITABLE_STATUSES:['submitted','documents_needed'],validateDocument:()=>{},documentPath:()=>'',authRedirect:()=>url,config:{supabaseUrl:'https://example.supabase.co'},portalCopy,createCRM,createInbox,createAgencyCms:cmsFactory,createTrash,createStaffAccess,workspaceUI,mountPortalEditors};
  let source=await readFile(new URL('../dist/portal.js',import.meta.url),'utf8');source=source.replace(/^import .*;\n/gm,'');await w.eval(`(async()=>{const {db,unwrap,ensureProfile,EDITABLE_STATUSES,validateDocument,documentPath,authRedirect,config,portalCopy,createCRM,createInbox,createAgencyCms,createTrash,createStaffAccess,workspaceUI,mountPortalEditors}=globalThis.__backend;${source}\n})()`);
  return {dom,w,doc:w.document,calls,application};
@@ -590,4 +591,43 @@ test('case history pages older documents and private notes with equal timestamps
  let opened;
  w.open=()=>null;db.storage.from=()=>({createSignedUrl:async path=>{opened=path;return {data:{signedUrl:'https://example.supabase.co/fixture'}}}});
  q('[data-document="001"]').click();await flush();assert.equal(opened,'item-100');
+});
+
+test('Visa token-hash password recovery requires confirmation and a verified recovery session',async()=>{
+ const operations=[];
+ const env=await portalEnvironment('customer','https://visa.garyagency.com/portal.html?flow=recovery#token_hash=fixture&type=recovery',undefined,undefined,{
+  verifyOtp:async input=>{operations.push(['verify',input]);return {data:{session:{user:{id:'candidate-id'}}},error:null};},
+  updateUser:async input=>{operations.push(['update',input]);return {error:null};},
+  signOut:async input=>{operations.push(['signout',input]);return {error:null};}
+ });
+ try{
+  const {w,doc}=env;
+  const submit=async()=>{doc.querySelector('#auth-form').dispatchEvent(new w.Event('submit',{cancelable:true}));await flush();};
+  assert.match(doc.querySelector('#auth-submit-label').textContent,/Continue password reset/);
+  assert.equal(doc.querySelector('#password-field').hidden,true);
+  assert.equal(w.location.hash,'');
+  assert.deepEqual(operations,[]);
+  await submit();
+  assert.equal(operations[0][0],'verify');
+  assert.equal(operations[0][1].token_hash,'fixture');
+  assert.equal(operations[0][1].type,'recovery');
+  assert.equal(doc.querySelector('#password-field').hidden,false);
+  assert.equal(doc.querySelector('#auth-password').autocomplete,'new-password');
+  doc.querySelector('#auth-password').value='NewFixturePassword123';
+  await submit();
+  assert.deepEqual(operations.map(row=>row[0]),['verify','update','signout']);
+  assert.equal(doc.querySelector('#auth-submit-label').textContent,'Sign in');
+ }finally{env.dom.window.close();}
+});
+
+test('Visa expired recovery link displays reset guidance even with a persisted session',async()=>{
+ const env=await portalEnvironment('customer','https://visa.garyagency.com/portal.html?flow=recovery#error=access_denied&error_code=otp_expired',undefined,undefined,{
+  getSession:async()=>({data:{session:{user:{id:'existing-user'}}},error:null})
+ });
+ try{
+  assert.match(env.doc.querySelector('#auth-notice').textContent,/expired|invalid/i);
+  assert.equal(env.doc.querySelector('#password-field').hidden,true);
+  assert.equal(env.doc.body.dataset.role,undefined);
+  assert.equal(env.w.location.hash,'');
+ }finally{env.dom.window.close();}
 });
