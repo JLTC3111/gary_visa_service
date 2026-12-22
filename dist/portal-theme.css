@@ -271,16 +271,49 @@ html[data-visa-portal=staff] .portal-header .gary-apps-menu-panel{width:min(27.5
  opacity:.65;
  cursor:wait;
 }
-.auth-box button:is(.inline-button,.text-link,#toggle-password) {
+.auth-box button:is(.inline-button,.text-link,.password-toggle) {
  background:transparent;
  border:0;
  color:var(--vp-accent,var(--teal));
  box-shadow:none;
 }
-.auth-box button:is(.inline-button,.text-link,#toggle-password):hover {
+.auth-box button:is(.inline-button,.text-link,.password-toggle):hover {
  color:var(--vp-text,var(--ink));
 }
 .auth-box :is(button,input):focus-visible {
  outline:2px solid var(--vp-focus,var(--teal));
  outline-offset:3px;
+}
+
+/* Keep reveal controls outside the input's browser-managed credential area. */
+.auth-box .password-input {
+ display:grid;
+ grid-template-columns:minmax(0,1fr) auto;
+ align-items:stretch;
+ gap:6px;
+}
+.auth-box .password-input>input {
+ min-width:0;
+ padding-inline-end:13px;
+}
+.auth-box .password-input>.password-toggle {
+ position:static;
+ transform:none;
+ min-width:60px;
+ min-height:44px;
+ padding:8px 12px;
+ border:1px solid var(--vp-line,var(--line));
+ border-radius:var(--radius);
+ background:var(--vp-surface,var(--white));
+ color:var(--vp-accent,var(--teal));
+ font-size:13px;
+}
+.auth-box .password-input>.password-toggle:hover {
+ background:var(--vp-hover,var(--paper));
+}
+.auth-box .password-input>input::-ms-reveal {
+ display:none;
+}
+.auth-box input[aria-invalid=true] {
+ border-color:var(--vp-danger,var(--action-danger-border));
 }

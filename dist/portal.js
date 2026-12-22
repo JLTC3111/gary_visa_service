@@ -97,7 +97,6 @@ function translate(){
  try{localStorage.setItem('gary-language',language)}catch{}
  document.dispatchEvent(new CustomEvent('gary:language',{detail:{language}}));renderAuth();if(state.user&&state.profile){renderIdentity();renderApplications();setCounterValues(document,caseStats,language);crm.render();inbox.render();cms.translate();trash.render();staffAccess.render();if(state.currentCase&&state.caseData)renderCase();}
  $('#request-dialog-title').textContent=t(state.editingId?'editTitle':'newApplication');$('#request-submit>span').textContent=t(state.editingId?'saveChanges':'submitApplication');$('#request-submit').dataset.buttonVariant=state.editingId?'save':'confirm';
- $('#toggle-password').textContent=t($('#auth-password').type==='password'?'show':'hide');
 }
 const updateLanguageSwitch=mountLanguageSwitch($('#portal-language'),language,next=>{
  language=next;
@@ -127,6 +126,10 @@ function renderAuth(){
  $('#auth-email').closest('.form-field').hidden=isRecovery||isVerify;$('#auth-email').required=!(isRecovery||isVerify);
  $('#password-field').hidden=isReset||isVerify;$('#auth-password').required=!(isReset||isVerify);$('#auth-password').minLength=isSignup||isRecovery?12:1;$('#auth-password').autocomplete=isSignup||isRecovery?'new-password':'current-password';
  $('label[for=auth-password]').textContent=t(isRecovery?'newPassword':'password');
+ $('#confirm-password-field').hidden=!isRecovery;
+ $('#auth-confirm-password').required=isRecovery;
+ $('#auth-confirm-password').disabled=!isRecovery;
+ $$('.password-toggle').forEach(updatePasswordToggle);
  $('#password-hint').hidden=!(isSignup||isRecovery);$('#forgot-password').hidden=mode!=='signin';
  $('#auth-mode-switch').hidden=state.area==='staff'||isReset||isRecovery||isVerify;
  $('#auth-mode-switch>span').textContent=t(isSignup?'alreadyAccount':'newHere');$('#signup-toggle').textContent=t(isSignup?'signin':'createAccount');
@@ -134,7 +137,28 @@ function renderAuth(){
  $('#back-signin').textContent=state.area==='staff'?t('backStaffSignin'):t('backSignin');
  $('#staff-access-note').hidden=state.area!=='staff'||isRecovery||isVerify||isReset;
 }
-function setAuthMode(mode){state.mode=mode;feedback('#auth-notice','');$('#auth-password').value='';$('#auth-password').type='password';$('#toggle-password').setAttribute('aria-pressed','false');renderAuth();$('#toggle-password').textContent=t('show')}
+function updatePasswordToggle(button){
+ const input=document.getElementById(button.getAttribute('aria-controls'));
+ const shown=input.type==='text';
+ const confirmation=input.id==='auth-confirm-password';
+ button.setAttribute('aria-pressed',String(shown));
+ button.setAttribute('aria-label',t(confirmation?(shown?'hideConfirmationPassword':'showConfirmationPassword'):(shown?'hidePassword':'showPassword')));
+ button.textContent=t(shown?'hide':'show');
+}
+function clearPasswordMismatch(){
+ $('#confirm-password-error').hidden=true;
+ $('#auth-confirm-password').removeAttribute('aria-invalid');
+}
+function clearAuthPasswords(){
+ for(const input of [$('#auth-password'),$('#auth-confirm-password')]){
+  input.value='';
+  input.type='password';
+ }
+ clearPasswordMismatch();
+ $$('.password-toggle').forEach(updatePasswordToggle);
+}
+function setAuthMode(mode){state.mode=mode;feedback('#auth-notice','');clearAuthPasswords();renderAuth()}
+
 $$('[data-area]').forEach(button=>button.addEventListener('click',()=>{
  if(state.recovery||pendingRecoveryToken||recoveryBootstrap)return;
  state.area=button.dataset.area;
@@ -154,10 +178,22 @@ $('#back-signin').addEventListener('click',async()=>{
  }
  state.recovery=false;setAuthMode('signin');
 });
-$('#toggle-password').addEventListener('click',()=>{const show=$('#auth-password').type==='password';$('#auth-password').type=show?'text':'password';$('#toggle-password').setAttribute('aria-pressed',String(show));$('#toggle-password').setAttribute('aria-label',t(show?'hide':'show'));$('#toggle-password').textContent=t(show?'hide':'show')});
+$$('.password-toggle').forEach(button=>button.addEventListener('click',()=>{
+ const input=document.getElementById(button.getAttribute('aria-controls'));
+ input.type=input.type==='password'?'text':'password';
+ updatePasswordToggle(button);
+}));
+for(const input of [$('#auth-password'),$('#auth-confirm-password')])input.addEventListener('input',clearPasswordMismatch);
 
 $('#auth-form').addEventListener('submit',async event=>{
  event.preventDefault();const form=event.currentTarget;if(!form.reportValidity())return;feedback('#auth-notice','');
+ if(state.mode==='recovery'&&$('#auth-password').value!==$('#auth-confirm-password').value){
+  $('#auth-confirm-password').setAttribute('aria-invalid','true');
+  $('#confirm-password-error').hidden=false;
+  $('#auth-confirm-password').focus();
+  return;
+ }
+ clearPasswordMismatch();
  await busy(form,async()=>{const stopConnection=startConnectionLattice(form);try{
   const email=$('#auth-email').value.trim(),password=$('#auth-password').value;
   if(['signup','recovery'].includes(state.mode)&&(!/[A-Za-z]/.test(password)||!/[0-9]/.test(password)||password.length<12))throw new Error('weakPassword');
@@ -226,7 +262,7 @@ function setScreen(name){
   if(slot&&api)stopWorkspaceLattice=api.showDelayedLattice(slot,{pattern:'ripple',grid:4,label:'',cellSize:8,gap:3,fontSize:14});
  }
  renderStaffAccountMenu();
- $('#signout').hidden=!state.user||staff()||name==='workspace-error';
+ $('#signout').hidden=!state.user||staff()||name==='auth-screen'||name==='workspace-error';
  updateDocumentTitle();
 }
 function resetWorkspace(){
@@ -236,7 +272,7 @@ function resetWorkspace(){
  caseStats={};clearCounterValues(document,caseStatIds);
  profileAvatar.reset();
  delete document.body.dataset.role;crm.reset();inbox.reset();cms.reset();trash.reset();staffAccess.reset();rosterCache=null;state.generation++;state.user=null;state.role=null;state.access=null;state.profile=null;state.cases=[];state.customers=[];state.currentCase=null;state.caseData=null;state.caseId=null;state.loading=false;state.page=0;state.customerPage=0;state.total=0;state.customerTotal=0;
- $$('dialog[open]').forEach(closeDialog);$('#applications-list').replaceChildren();$('#customers-list').replaceChildren();$('#case-message-list').replaceChildren();$('#case-note-list').replaceChildren();$('#case-document-list').replaceChildren();$('#case-events').replaceChildren();$('#case-title').textContent='';$('#trash-case').hidden=true;$('#case-trash-hint').hidden=true;$('#case-assignee-field').hidden=true;$('#staff-no-access').hidden=true;$('#case-details').textContent='';$('#case-customer').replaceChildren();$('#profile-form').reset();renderAccountIdentity();$('#auth-password').value='';$('#profile-notice').textContent='';$('#message-form').reset();$('#note-form').reset();$('#request-form').reset();$('#document-form').reset();setScreen('auth-screen');renderAuth();
+ $$('dialog[open]').forEach(closeDialog);$('#applications-list').replaceChildren();$('#customers-list').replaceChildren();$('#case-message-list').replaceChildren();$('#case-note-list').replaceChildren();$('#case-document-list').replaceChildren();$('#case-events').replaceChildren();$('#case-title').textContent='';$('#trash-case').hidden=true;$('#case-trash-hint').hidden=true;$('#case-assignee-field').hidden=true;$('#staff-no-access').hidden=true;$('#case-details').textContent='';$('#case-customer').replaceChildren();$('#profile-form').reset();renderAccountIdentity();clearAuthPasswords();$('#profile-notice').textContent='';$('#message-form').reset();$('#note-form').reset();$('#request-form').reset();$('#document-form').reset();setScreen('auth-screen');renderAuth();
 }
 let signOutFlight;
 function signOut(){

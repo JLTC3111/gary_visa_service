@@ -90,3 +90,14 @@ Object.assign(portalCopy.vi,{
  backStaffSignin:'Quay lại đăng nhập nhân viên',
  resetWaitSeconds:'Vui lòng đợi {seconds} giây trước khi yêu cầu email đặt lại mật khẩu khác.'
 });
+
+Object.assign(portalCopy.en,{
+ confirmNewPassword:'Confirm new password',passwordMismatch:'The passwords must match.',
+ showPassword:'Show password',hidePassword:'Hide password',
+ showConfirmationPassword:'Show confirmation password',hideConfirmationPassword:'Hide confirmation password'
+});
+Object.assign(portalCopy.vi,{
+ confirmNewPassword:'Xác nhận mật khẩu mới',passwordMismatch:'Hai mật khẩu phải trùng khớp.',
+ showPassword:'Hiện mật khẩu',hidePassword:'Ẩn mật khẩu',
+ showConfirmationPassword:'Hiện mật khẩu xác nhận',hideConfirmationPassword:'Ẩn mật khẩu xác nhận'
+});

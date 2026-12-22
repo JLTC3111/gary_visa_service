@@ -211,5 +211,11 @@ test('password recovery controls explicitly use the portal palette and suppress 
  assert.match(primary,/color:var\(--vp-on-brand,var\(--white\)\)/);
  assert.match(primary,/border-color:var\(--vp-button,var\(--ink\)\)/);
  assert.match(css,/\.auth-box \.portal-area-switch\[hidden\]\s*\{\s*display:none/);
- assert.match(css,/\.auth-box button:is\(\.inline-button,\.text-link,#toggle-password\)\s*\{[^}]*background:transparent;[^}]*border:0/);
+ assert.match(css,/\.auth-box button:is\(\.inline-button,\.text-link,\.password-toggle\)\s*\{[^}]*background:transparent;[^}]*border:0/);
+});
+
+test('password reveal buttons are separate from the input credential area',()=>{
+ assert.match(css,/\.auth-box \.password-input\s*\{[^}]*display:grid;[^}]*grid-template-columns:minmax\(0,1fr\) auto/);
+ assert.match(css,/\.auth-box \.password-input>\.password-toggle\s*\{[^}]*position:static;[^}]*min-height:44px/);
+ assert.match(css,/\.auth-box \.password-input>input::-ms-reveal\s*\{\s*display:none/);
 });
