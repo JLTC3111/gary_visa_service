@@ -229,3 +229,58 @@ html[data-visa-portal=staff] .portal-header .gary-apps-menu-panel{width:min(27.5
   .portal-body[data-role=staff] .portal-preferences-panel #portal-language .squish-switch__thumb{font-size:inherit}
 }
 @media(prefers-reduced-motion:reduce){html:is([data-visa-portal=staff],[data-visa-profile]) .portal-body .loading-mark{animation:none}}
+
+/* Authentication controls share the portal palette in every auth mode. */
+.auth-box button {
+ appearance:none;
+ -webkit-appearance:none;
+ font-family:inherit;
+}
+.auth-box .portal-area-switch[hidden] { display:none; }
+.auth-box .portal-area-switch {
+ background:var(--vp-soft,var(--paper));
+ border-color:var(--vp-line,var(--line));
+}
+.auth-box .portal-area-switch>button {
+ background:transparent;
+ border:1px solid transparent;
+ color:var(--vp-muted,var(--muted));
+}
+.auth-box .portal-area-switch>button[aria-pressed=true] {
+ background:var(--vp-surface,var(--white));
+ color:var(--vp-text,var(--ink));
+ border-color:var(--vp-line,var(--line));
+}
+.auth-box .portal-area-switch>button:enabled:hover {
+ background:var(--vp-hover,var(--paper));
+ color:var(--vp-text,var(--ink));
+}
+.portal-body .auth-box #auth-submit {
+ background:var(--vp-button,var(--ink));
+ border-color:var(--vp-button,var(--ink));
+ color:var(--vp-on-brand,var(--white));
+ border-radius:var(--radius);
+ box-shadow:none;
+ min-height:48px;
+}
+.portal-body .auth-box #auth-submit:enabled:hover {
+ background:var(--vp-button-hover,var(--ink-dark));
+ border-color:var(--vp-button-hover,var(--ink-dark));
+}
+.portal-body .auth-box #auth-submit:disabled {
+ opacity:.65;
+ cursor:wait;
+}
+.auth-box button:is(.inline-button,.text-link,#toggle-password) {
+ background:transparent;
+ border:0;
+ color:var(--vp-accent,var(--teal));
+ box-shadow:none;
+}
+.auth-box button:is(.inline-button,.text-link,#toggle-password):hover {
+ color:var(--vp-text,var(--ink));
+}
+.auth-box :is(button,input):focus-visible {
+ outline:2px solid var(--vp-focus,var(--teal));
+ outline-offset:3px;
+}

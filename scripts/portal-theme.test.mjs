@@ -202,3 +202,14 @@ test('portal theme Squish Switch follows the shared preference and clock changes
     assert.equal(h.d.activeElement,h.d.querySelector('[data-portal-preferences]'));
   } finally { switches.destroy(); h.close(); }
 });
+
+test('password recovery controls explicitly use the portal palette and suppress native button appearance',()=>{
+ const nativeReset=css.match(/\.auth-box button\s*\{([^}]+)\}/)?.[1];
+ assert.match(nativeReset,/appearance:none/);
+ const primary=css.match(/\.portal-body \.auth-box #auth-submit\s*\{([^}]+)\}/)?.[1];
+ assert.match(primary,/background:var\(--vp-button,var\(--ink\)\)/);
+ assert.match(primary,/color:var\(--vp-on-brand,var\(--white\)\)/);
+ assert.match(primary,/border-color:var\(--vp-button,var\(--ink\)\)/);
+ assert.match(css,/\.auth-box \.portal-area-switch\[hidden\]\s*\{\s*display:none/);
+ assert.match(css,/\.auth-box button:is\(\.inline-button,\.text-link,#toggle-password\)\s*\{[^}]*background:transparent;[^}]*border:0/);
+});

@@ -631,3 +631,56 @@ test('Visa expired recovery link displays reset guidance even with a persisted s
   assert.equal(env.w.location.hash,'');
  }finally{env.dom.window.close();}
 });
+
+test('Visa staff password reset preserves staff portal through the email link and return to sign-in',async()=>{
+ const requests=[];
+ const env=await portalEnvironment('staff','https://visa.garyagency.com/portal.html',undefined,undefined,{
+  resetPasswordForEmail:async (email,options)=>{requests.push({email,...options});return {data:{},error:null};}
+ });
+ try{
+  const {w,doc}=env;
+  doc.querySelector('[data-area=staff]').click();
+  assert.equal(new URL(w.location.href).searchParams.get('area'),'staff');
+  doc.querySelector('#forgot-password').click();
+  doc.querySelector('#auth-email').value='staff@example.test';
+  doc.querySelector('#auth-form').dispatchEvent(new w.Event('submit',{cancelable:true}));
+  await flush();
+  assert.equal(requests[0].redirectTo,'https://visa.garyagency.com/portal.html?flow=recovery&area=staff');
+ }finally{env.dom.window.close();}
+ const recovery=await portalEnvironment('staff',requests[0].redirectTo+'#token_hash=fixture&type=recovery',undefined,undefined,{
+  verifyOtp:async()=>({data:{session:{user:{id:'staff-id'}}},error:null}),
+  updateUser:async()=>({error:null}),
+  signOut:async()=>({error:null})
+ });
+ try{
+  const {w,doc}=recovery;
+  const submit=async()=>{doc.querySelector('#auth-form').dispatchEvent(new w.Event('submit',{cancelable:true}));await flush();};
+  assert.equal(doc.querySelector('.portal-area-switch').hidden,true);
+  assert.match(doc.querySelector('#auth-eyebrow').textContent,/STAFF ACCOUNT SECURITY/);
+  assert.equal(doc.querySelector('#auth-submit').hasAttribute('data-button-variant'),false);
+  assert.equal(doc.querySelector('#back-signin').textContent,'Back to staff sign in');
+  assert.match(doc.title,/Reset Password/);
+  await submit();
+  doc.querySelector('#auth-password').value='NewFixturePassword123';
+  await submit();
+  assert.equal(doc.querySelector('[data-area=staff]').getAttribute('aria-pressed'),'true');
+  assert.equal(doc.querySelector('.portal-area-switch').hidden,false);
+  assert.equal(new URL(w.location.href).searchParams.get('area'),'staff');
+  assert.match(doc.title,/Staff Sign In/);
+ }finally{recovery.dom.window.close();}
+});
+
+test('Visa reset rate-limit message includes the server retry interval',async()=>{
+ const env=await portalEnvironment('staff','https://visa.garyagency.com/portal.html?area=staff',undefined,undefined,{
+  resetPasswordForEmail:async()=>({data:null,error:{status:429,code:'over_email_send_rate_limit',message:'For security purposes, you can only request this after 47 seconds.'}})
+ });
+ try{
+  const {w,doc}=env;
+  doc.querySelector('#forgot-password').click();
+  doc.querySelector('#auth-email').value='staff@example.test';
+  doc.querySelector('#auth-form').dispatchEvent(new w.Event('submit',{cancelable:true}));
+  await flush();
+  assert.match(doc.querySelector('#auth-notice').textContent,/47 seconds/);
+  assert.equal(doc.querySelector('#auth-notice').classList.contains('error'),true);
+ }finally{env.dom.window.close();}
+});

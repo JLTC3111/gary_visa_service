@@ -81,3 +81,12 @@ Object.assign(portalCopy.vi,{
  moreCaseDocuments:'Tải tài liệu cũ hơn',moreCaseNotes:'Tải ghi chú cũ hơn',
  caseSavedRefreshFailed:'Đã lưu. Chưa thể tải lại hồ sơ. Hãy làm mới để xem cập nhật.'
 });
+
+Object.assign(portalCopy.en,{
+ backStaffSignin:'Back to staff sign in',
+ resetWaitSeconds:'Please wait {seconds} seconds before requesting another password reset email.'
+});
+Object.assign(portalCopy.vi,{
+ backStaffSignin:'Quay lại đăng nhập nhân viên',
+ resetWaitSeconds:'Vui lòng đợi {seconds} giây trước khi yêu cầu email đặt lại mật khẩu khác.'
+});

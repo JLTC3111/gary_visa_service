@@ -61,7 +61,7 @@ const caseStatIds=['total','active','attention','completed'].map(key=>'stat-'+ke
 let caseStats={};
 function toast(key,tone='success'){showActionToast(document,t(key),{key,tone,language})}
 function feedback(target,key,error=false){const node=$(target);node.textContent=key?t(key):'';node.classList.toggle('error',error)}
-function errorKey(error){if(error?.message==='AGENCY_CASE_EDIT_ASSIGNED_ONLY')return'caseEditAssignedOnly';if(error?.message==='APPLICATION_SUBJECT_INVALID')return'applicationSubjectInvalid';if(['documentType','documentSize','roleError','weakPassword'].includes(error?.message))return error.message;if(error?.message==='AGENCY_ASSIGNEE_INVALID')return'assigneeUnavailable';if(error?.code==='invalid_credentials')return'invalidSignin';if(error?.code==='email_not_confirmed')return'confirmEmail';if(error?.code==='weak_password')return'weakPassword';if(error?.code?.includes('rate_limit'))return'rateLimited';if(error?.code==='42501'){schedulePermissionRefresh(true);return'permissionChanged'};return'genericError'}
+function errorKey(error){if(error?.message==='AGENCY_CASE_EDIT_ASSIGNED_ONLY')return'caseEditAssignedOnly';if(error?.message==='APPLICATION_SUBJECT_INVALID')return'applicationSubjectInvalid';if(['documentType','documentSize','roleError','weakPassword'].includes(error?.message))return error.message;if(error?.message==='AGENCY_ASSIGNEE_INVALID')return'assigneeUnavailable';if(error?.code==='invalid_credentials')return'invalidSignin';if(error?.code==='email_not_confirmed')return'confirmEmail';if(error?.code==='weak_password')return'weakPassword';if(error?.status===429||error?.code?.includes('rate_limit'))return'rateLimited';if(error?.code==='42501'){schedulePermissionRefresh(true);return'permissionChanged'};return'genericError'}
 async function busy(form,callback){const buttons=[...form.querySelectorAll('button[type=submit]')];if(buttons.some(button=>button.getAttribute('aria-busy')==='true'))return;buttons.forEach(button=>{button.disabled=true;button.setAttribute('aria-busy','true')});try{return await callback()}finally{buttons.forEach(button=>{button.disabled=false;button.removeAttribute('aria-busy')})}}
 function showDialog(node){if(!node.open){node.showModal();document.body.classList.add('dialog-open')}}
 function closeDialog(node){node.close();if(!document.querySelector('dialog[open]'))document.body.classList.remove('dialog-open')}
@@ -117,7 +117,12 @@ function renderAuth(){
   $('#auth-submit-label').textContent=language==='vi'?'Tiếp tục đặt lại mật khẩu':'Continue password reset';
  }
  $$('[data-area]').forEach(button=>button.disabled=isRecovery||isVerify);
- if(isRecovery)$('#auth-submit').dataset.buttonVariant='save';else delete $('#auth-submit').dataset.buttonVariant;
+ $('.portal-area-switch').hidden=isRecovery||isVerify;
+ if(isRecovery||isVerify){
+  $('#auth-eyebrow').textContent=state.area==='staff'
+   ?(language==='vi'?'BẢO MẬT TÀI KHOẢN NHÂN VIÊN':'STAFF ACCOUNT SECURITY')
+   :(language==='vi'?'BẢO MẬT TÀI KHOẢN':'ACCOUNT SECURITY');
+ }
  $('#signup-name-field').hidden=!isSignup;$('#auth-name').required=isSignup;
  $('#auth-email').closest('.form-field').hidden=isRecovery||isVerify;$('#auth-email').required=!(isRecovery||isVerify);
  $('#password-field').hidden=isReset||isVerify;$('#auth-password').required=!(isReset||isVerify);$('#auth-password').minLength=isSignup||isRecovery?12:1;$('#auth-password').autocomplete=isSignup||isRecovery?'new-password':'current-password';
@@ -125,10 +130,19 @@ function renderAuth(){
  $('#password-hint').hidden=!(isSignup||isRecovery);$('#forgot-password').hidden=mode!=='signin';
  $('#auth-mode-switch').hidden=state.area==='staff'||isReset||isRecovery||isVerify;
  $('#auth-mode-switch>span').textContent=t(isSignup?'alreadyAccount':'newHere');$('#signup-toggle').textContent=t(isSignup?'signin':'createAccount');
- $('#back-signin').hidden=!(isReset||isRecovery||isVerify);$('#staff-access-note').hidden=state.area!=='staff';
+ $('#back-signin').hidden=!(isReset||isRecovery||isVerify);
+ $('#back-signin').textContent=state.area==='staff'?t('backStaffSignin'):t('backSignin');
+ $('#staff-access-note').hidden=state.area!=='staff'||isRecovery||isVerify||isReset;
 }
 function setAuthMode(mode){state.mode=mode;feedback('#auth-notice','');$('#auth-password').value='';$('#auth-password').type='password';$('#toggle-password').setAttribute('aria-pressed','false');renderAuth();$('#toggle-password').textContent=t('show')}
-$$('[data-area]').forEach(button=>button.addEventListener('click',()=>{if(state.recovery||pendingRecoveryToken||recoveryBootstrap)return;state.area=button.dataset.area;setAuthMode('signin');if(state.user)loadWorkspace()}));
+$$('[data-area]').forEach(button=>button.addEventListener('click',()=>{
+ if(state.recovery||pendingRecoveryToken||recoveryBootstrap)return;
+ state.area=button.dataset.area;
+ const url=new URL(location.href);
+ if(state.area==='staff')url.searchParams.set('area','staff');else url.searchParams.delete('area');
+ history.replaceState(history.state,'',url.href);
+ setAuthMode('signin');if(state.user)loadWorkspace();
+}));
 $('#signup-toggle').addEventListener('click',()=>setAuthMode(state.mode==='signup'?'signin':'signup'));
 $('#forgot-password').addEventListener('click',()=>setAuthMode('reset'));
 $('#back-signin').addEventListener('click',async()=>{
@@ -159,7 +173,22 @@ $('#auth-form').addEventListener('submit',async event=>{
    const result=await db.auth.signUp({email,password,options:{data:{full_name:$('#auth-name').value.trim()},emailRedirectTo:authRedirect()}});if(result.error)throw result.error;$('#auth-password').value='';
    if(result.data.session){await loadWorkspace()}else{setAuthMode('signin');feedback('#auth-notice','signupSent')}
   }else if(state.mode==='reset'){
-   const redirect=new URL(authRedirect());redirect.searchParams.set('flow','recovery');const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:redirect.href});if(error)throw error;feedback('#auth-notice','resetSent');
+   const redirect=new URL(authRedirect());redirect.search='';redirect.hash='';
+   redirect.searchParams.set('flow','recovery');
+   if(state.area==='staff')redirect.searchParams.set('area','staff');
+   const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:redirect.href});
+   if(error){
+    if(error.status===429||error.code?.includes('rate_limit')){
+     const seconds=String(error.message||'').match(/\b(\d+)\s*seconds?\b/i)?.[1];
+     if(seconds){
+      feedback('#auth-notice','rateLimited',true);
+      $('#auth-notice').textContent=t('resetWaitSeconds').replace('{seconds}',seconds);
+      return;
+     }
+    }
+    throw error;
+   }
+   feedback('#auth-notice','resetSent');
   }else if(state.mode==='recovery'){
    if(!state.recovery)throw new Error('linkExpired');
    const {error}=await db.auth.updateUser({password});if(error)throw error;const signedOut=await db.auth.signOut({scope:'local'});if(signedOut.error)throw signedOut.error;state.recovery=false;resetWorkspace();setAuthMode('signin');feedback('#auth-notice','passwordChanged');
@@ -173,7 +202,7 @@ function updateDocumentTitle(){
  const copy=language==='vi'?{customer:'Cổng khách hàng',staff:'Cổng nhân viên',signin:'Đăng nhập khách hàng',staffSignin:'Đăng nhập nhân viên',signup:'Tạo tài khoản khách hàng',reset:'Đặt lại mật khẩu',recovery:'Đặt mật khẩu mới',applications:'Hồ sơ',profile:'Hồ sơ cá nhân',customers:'Quan hệ khách hàng',inbox:'Hộp thư chat trực tiếp',cms:'Quản lý nội dung',trash:'Thùng rác','staff-access':'Quyền truy cập đội ngũ',error:'Không thể tải không gian làm việc'}:{customer:'Customer Portal',staff:'Staff Portal',signin:'Customer Sign In',staffSignin:'Staff Sign In',signup:'Create Customer Account',reset:'Reset Password',recovery:'Set New Password',applications:'Applications',profile:'My Profile',customers:'Customer Relationships',inbox:'Live Chat Inbox',cms:'Content Management',trash:'Trash','staff-access':'Team Access',error:'Workspace Unavailable'};
  let title;
  if(!$('#workspace').hidden)title=`${state.view==='news-guides'?t('newsGuidesNav'):copy[state.view]} | ${copy[staff()?'staff':'customer']}`;
- else if(!$('#auth-screen').hidden)title=copy[state.mode==='signin'&&state.area==='staff'?'staffSignin':state.mode];
+ else if(!$('#auth-screen').hidden)title=copy[state.mode==='signin'&&state.area==='staff'?'staffSignin':state.mode==='verify'?'reset':state.mode];
  else if(!$('#workspace-error').hidden)title=copy.error;
  else title=copy[staff()||state.area==='staff'?'staff':'customer'];
  document.title=`${title} | Gary Agency`;
