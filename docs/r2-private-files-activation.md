@@ -1,6 +1,6 @@
 # R2 storage for case documents and profile photos
 
-New case documents and profile photos can be stored in the private R2 bucket `gary-visa-operational-profile`. This is **off by default**. Profile details such as names and phone numbers remain in the database.
+New case documents and profile photos can be stored in the private R2 bucket `gary-visa-operational-profile`. This was **switched on for the live site on 25 December 2026**; a new project starts with it off. Profile details such as names and phone numbers remain in the database.
 
 ## How access works
 

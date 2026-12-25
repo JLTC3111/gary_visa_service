@@ -82,4 +82,4 @@ CMS tests use JSDOM, mock clients and in-memory PGlite. They do not contact or m
 
 ## Optional R2 image storage
 
-New CMS images can be stored in Cloudflare R2. The feature is off by default and existing images stay on Supabase. Follow [the activation guide](docs/r2-cms-media-activation.md) in order. Case documents and profile photos have [their own guide](docs/r2-private-files-activation.md).
+New CMS images can be stored in Cloudflare R2. It has been on for the live site since 25 December 2026, and existing images stay on Supabase. Follow [the activation guide](docs/r2-cms-media-activation.md) in order. Case documents and profile photos have [their own guide](docs/r2-private-files-activation.md).

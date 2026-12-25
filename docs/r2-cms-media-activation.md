@@ -1,6 +1,6 @@
 # R2 storage for CMS images
 
-New CMS images can be stored in Cloudflare R2. This is **off by default**. Existing images stay on Supabase, and customer documents and profile photos do not use R2.
+New CMS images can be stored in Cloudflare R2. This was **switched on for the live site on 25 December 2026**; a new project starts with it off. Existing images stay on Supabase. Customer documents and profile photos use [a separate private bucket](r2-private-files-activation.md).
 
 ## How it works
 
