@@ -7,6 +7,7 @@ import {vi} from '../dist/content.js';
 import {portalCopy} from '../dist/portal-copy.js';
 import {chatCopy} from '../dist/chat-copy.js';
 import {articlePath} from '../dist/cms-articles.js';
+import {config} from '../dist/config.js';
 const root=fileURLToPath(new URL('../dist/',import.meta.url));
 const pages=['index.html','portal.html','articles.html'];
 const newsDirectories=new Set(['en','vi'].map(locale=>articlePath(locale)));
@@ -23,7 +24,8 @@ for(const page of pages){
  const html=await readFile(resolve(root,page),'utf8');const doc=new JSDOM(html).window.document;
  assert.equal(doc.querySelectorAll('h1').length>=1,true,`${page}: primary heading`);
  assert.ok(doc.querySelector('meta[name=viewport]'));assert.ok(doc.querySelector('title').textContent.includes('Gary Agency'));
- assert.ok(doc.querySelector('meta[http-equiv=Content-Security-Policy]'));
+ const policy=doc.querySelector('meta[http-equiv=Content-Security-Policy]');assert.ok(policy);
+ if(config.cmsMediaOrigin)assert.ok(policy.content.split(';').find(value=>value.trim().startsWith('img-src')).split(/\s+/).includes(config.cmsMediaOrigin),`${page}: img-src must allow cmsMediaOrigin`);
  const ids=new Set();for(const node of doc.querySelectorAll('[id]')){assert.ok(!ids.has(node.id),`${page}: duplicate ID ${node.id}`);ids.add(node.id)}
  for(const node of doc.querySelectorAll('[src],[href]'))for(const name of ['src','href']){
   const value=node.getAttribute(name);if(!value)continue;

@@ -59,7 +59,8 @@ async function readBounded(request) {
 
 export function createProfilePhotoHandler({
   app, url, publishableKey, serviceKey, cleanupKey, ownerHeader = 'x-avatar-owner',
-  fetcher = fetch, defer = task => globalThis.EdgeRuntime?.waitUntil(task),
+  // Optional R2 transport: store(path, bytes) and remove(path), each verified.
+  r2, fetcher = fetch, defer = task => globalThis.EdgeRuntime?.waitUntil(task),
 }) {
   const bucket = `${url}/storage/v1/object/gary-${app}-profile-photos`;
   const system = {apikey: serviceKey};
@@ -89,13 +90,16 @@ export function createProfilePhotoHandler({
       throw new Error('Invalid avatar cleanup claim');
     }
     if (objects.length === 0) return {processed: 0};
-    const paths = objects.filter(item => item.remove_object).map(item => item.path);
+    const paths = objects.filter(item => item.remove_object && item.provider !== 'r2').map(item => item.path);
     if (paths.length) {
       const deleted = await request(bucket, {
         method: 'DELETE', headers: {...system, 'Content-Type': 'application/json'},
         body: JSON.stringify({prefixes: paths}),
       });
       if (!deleted.ok && deleted.status !== 404) throw new Error('Avatar removal failed');
+    }
+    for (const item of objects) {
+      if (item.provider === 'r2' && (!r2 || await r2.remove(item.path) !== true)) throw new Error('Avatar removal failed');
     }
     const finished = await Promise.all(objects.map(item =>
       maintenance('finish', {p_id: item.id, p_token: item.cleanup_token})));
@@ -151,8 +155,14 @@ export function createProfilePhotoHandler({
       id = crypto.randomUUID();
       const path = `${owner}/${id}.webp`;
       const reserve = await maintenance('reserve', {p_owner: owner, p_id: id, p_remove: removing});
-      if (!reserve.ok || (await reserve.json())?.path !== path) throw new Error('Avatar reservation failed');
-      if (!removing) {
+      const reserved = reserve.ok ? await reserve.json() : null;
+      if (reserved?.path !== path) throw new Error('Avatar reservation failed');
+      if (!removing && reserved.provider === 'r2') {
+        if (!r2) throw new Error('Avatar R2 storage is not configured');
+        await r2.store(path, bytes);
+        const stored = await maintenance('stored', {p_owner: owner, p_id: id});
+        if (!stored.ok || await stored.json() !== true) throw new Error('Avatar upload could not be recorded');
+      } else if (!removing) {
         const metadata = btoa(JSON.stringify({profileAvatar: {app, owner, id}}));
         const uploaded = await request(`${bucket}/${path}`, {
           method: 'POST', headers: {...system, 'Content-Type': 'image/webp',

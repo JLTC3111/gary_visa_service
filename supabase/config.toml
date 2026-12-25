@@ -409,3 +409,9 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 
 [functions.visa-profile-avatar]
 verify_jwt = false # The handler verifies the user with Auth before reserving an upload.
+
+[functions.visa-cms-media]
+verify_jwt = false # Every action is authorized by the database using the caller's session.
+
+[functions.visa-private-files]
+verify_jwt = false # Every action is authorized by the database using the caller's session.

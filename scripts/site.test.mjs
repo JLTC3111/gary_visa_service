@@ -14,6 +14,7 @@ import {createAgencyCms} from '../dist/cms-workspace.js';
 import {createTrash} from '../dist/trash.js';
 import {createStaffAccess} from '../dist/staff-access.js';
 import {createProfileAvatar} from '../dist/profile-avatar.js';
+import {caseDocumentUrl,storeCaseDocument} from '../dist/private-files.js';
 import {accountRoleLabel, mountAccountMenu} from '../dist/account-menu.js';
 import {mountPublicAccountMenu} from '../dist/public-account-menu.js';
 import {workspaceUI} from '../dist/workspace-ui.js';
@@ -163,6 +164,7 @@ async function portalEnvironment(role='customer',url='http://localhost:4173/port
  const html=await readFile(new URL('../dist/portal.html',import.meta.url),'utf8');const dom=environment(html,url);mountStaffSidebar(dom.window.document);const w=dom.window;const calls=[];const profile={id:'customer-id',full_name:'Alex Customer',contact_email:'alex@example.test',phone:'',nationality:'',preferred_language:'en'};
  bindFeedbackDom(w);
  w.createProfileAvatar=createProfileAvatar;
+ w.storeCaseDocument=storeCaseDocument;w.caseDocumentUrl=caseDocumentUrl;
  w.accountRoleLabel=accountRoleLabel;w.mountAccountMenu=mountAccountMenu;
  const application={id:'12345678-0000-4000-8000-000000000001',customer_id:'customer-id',service:'visa',subject:'A real service request',details:'Customer plans',status:'submitted',created_at:'2026-10-20T10:00:00Z',updated_at:'2026-10-20T10:00:00Z',assigned_staff_id:null};
  class Query{
@@ -316,37 +318,31 @@ test('Gary Apps header menu links the three sites in both languages',async()=>{
  assert.equal(portalDoc.querySelector('.gary-app-visa').getAttribute('href'),'./index.html');
  dom.window.close();portalWindow.close();
 });
-test('Shared menu activates only when ready, follows language and keeps a usable menu after network failure',async()=>{
- const apps=await build({entryPoints:['dist/gary-apps.js'],bundle:true,write:false,format:'iife',platform:'browser',plugins:[{
-  name:'shared-menu-contract',setup(builder){
-   builder.onResolve({filter:/gary-apps-client\.js$/},()=>({path:'test-shared-client',namespace:'test'}));
-   builder.onLoad({filter:/.*/,namespace:'test'},()=>({contents:'export const connectGaryApps = (...args) => globalThis.__connectGaryApps(...args);',loader:'js'}));
-  }
- }]});
+test('The locally shipped Gary menu renders on each page, opens and follows language without remote code',async()=>{
+ const apps=await build({entryPoints:['dist/gary-apps.js'],bundle:true,write:false,format:'iife',platform:'browser'});
  for(const page of ['index.html','portal.html']){
-  const html=await readFile(new URL(`../dist/${page}`,import.meta.url),'utf8');const dom=environment(html);const w=dom.window,doc=w.document,connections=[];
-  w.__connectGaryApps=(target,props,options)=>{const updates=[];connections.push({target,props,options,updates});return {update(next){updates.push(next)},unmount(){}}};
+  const html=await readFile(new URL(`../dist/${page}`,import.meta.url),'utf8');const dom=environment(html);const w=dom.window,doc=w.document;
+  const scripts=doc.scripts.length;
+  w.fetch=()=>assert.fail('the menu must not contact another site');
   w.eval(apps.outputFiles[0].text);
-  assert.equal(connections.length,page==='index.html'?2:1);
-  for(const entry of connections){
-   const fallback=entry.target.previousElementSibling;
-   assert.equal(entry.props.kind,'menu');assert.equal(entry.props.currentApp,'visa');assert.equal(entry.props.language,'en');
-   assert.equal(fallback.hidden,false,'local menu remains usable before remote success');assert.equal(entry.target.hidden,true);
-   assert.ok(fallback.closest('[data-gary-apps]'),'stable integration wrapper remains');
-   entry.options.onError(new Error('shared host unavailable'));
-   assert.equal(fallback.hidden,false);assert.equal(entry.target.hidden,true);
-   fallback.open=true;assert.equal(entry.options.isBusy(),true);fallback.open=false;
-   entry.options.onReady();assert.equal(fallback.hidden,true);assert.equal(entry.target.hidden,false);
+  const slots=[...doc.querySelectorAll('[data-gary-apps]')];assert.ok(slots.length>0,page);
+  for(const slot of slots){
+   const menu=slot.querySelector('.gary-apps-menu'),summary=menu.querySelector('summary');
+   assert.equal(menu.open,false);assert.equal(summary.getAttribute('aria-expanded'),'false');
+   assert.deepEqual([...menu.querySelectorAll('.gary-app-menu-item')].map(link=>link.getAttribute('href')),['https://garyhome.vn/','https://jobs.garyhome.vn/','./index.html']);
+   for(const link of menu.querySelectorAll('a[target=_blank]'))assert.ok(link.rel.includes('noopener'));
+   summary.click();await flush();
+   assert.equal(menu.open,true);assert.equal(summary.getAttribute('aria-expanded'),'true');
+   menu.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));assert.equal(menu.open,false);
   }
   doc.documentElement.lang='vi';doc.dispatchEvent(new w.CustomEvent('gary:language'));
-  for(const entry of connections){
-   assert.equal(entry.updates.at(-1).language,'vi');
-   entry.options.onError(new Error('shared host unavailable'));
-   assert.equal(entry.target.hidden,false,'failed refresh retains the shared menu');assert.equal(entry.target.previousElementSibling.hidden,true);
-   assert.equal(entry.target.previousElementSibling.querySelector('[data-gary=label]').textContent,'Dịch Vụ Khác');
+  for(const slot of slots){
+   assert.equal(slot.querySelector('[data-gary=label]').textContent,'Dịch Vụ Khác');
+   assert.equal(slot.querySelector('summary').getAttribute('aria-label'),'Khám phá các trang và dịch vụ Gary');
   }
+  assert.equal(doc.scripts.length,scripts,'no script is injected');
   const policy=doc.querySelector('meta[http-equiv=Content-Security-Policy]').content;
-  for(const directive of ['script-src','style-src','connect-src'])assert.ok(policy.split(';').find(value=>value.trim().startsWith(directive)).includes('https://garyhome.vn'));
+  assert.equal(policy.split(';').find(value=>value.trim().startsWith('script-src')).trim(),"script-src 'self'");
   assert.ok(!policy.includes('unsafe-inline'));assert.ok(!policy.includes('unsafe-eval'));
   dom.window.close();
  }

@@ -1,4 +1,5 @@
 import {db,unwrap,ensureProfile,EDITABLE_STATUSES,validateDocument,documentPath,authRedirect} from './backend.js';
+import {caseDocumentUrl,storeCaseDocument} from './private-files.js';
 import {config} from './config.js';
 import {portalCopy} from './portal-copy.js';
 import {createCRM} from './crm.js';
@@ -498,7 +499,7 @@ async function openCase(id){
 const casePageSize=100;
 async function caseHistory(id,kind,before){
  const documents=kind==='documents';
- const columns=documents?'id,file_name,size_bytes,object_path,created_at':'id,staff_id,body,created_at';
+ const columns=documents?'id,file_name,size_bytes,object_path,created_at'+(config.privateFilesOnR2?',provider':''):'id,staff_id,body,created_at';
  const query=db.from(documents?'gary_documents':'gary_staff_notes').select(columns,{count:'exact'})
   .eq('application_id',id).order('created_at',{ascending:false}).order('id',{ascending:false});
  // Use the last database timestamp and UUID so newer inserts cannot shift the next page.
@@ -624,10 +625,13 @@ $('#document-form').addEventListener('submit',async event=>{
  feedback('#case-feedback','');
  await busy(form,async()=>{
   try{
-   validateDocument(file);const path=documentPath(id,state.user.id,file);
+   validateDocument(file);
+   if(!await storeCaseDocument(db,id,file)){
+   const path=documentPath(id,state.user.id,file);
    unwrap(await db.storage.from(config.documentBucket).upload(path,file,{upsert:false,contentType:file.type,cacheControl:'0'}));
    const result=await db.from('gary_documents').insert({application_id:id,object_path:path,file_name:file.name.slice(0,200),mime_type:file.type,size_bytes:file.size}).select('id').single();
    if(result.error){await db.storage.from(config.documentBucket).remove([path]);throw result.error;}
+   }
   }catch(error){if(caseIsCurrent(id,generation))feedback('#case-feedback',errorKey(error),true);return;}
   if(!caseIsCurrent(id,generation))return;
   if(input.files[0]===file)form.reset();
@@ -635,7 +639,7 @@ $('#document-form').addEventListener('submit',async event=>{
   await refreshCasePanel(true);
  });
 });
-$('#case-document-list').addEventListener('click',async event=>{const button=event.target.closest('[data-document]');if(!button)return;const file=state.caseData?.documents.find(item=>item.id===button.dataset.document);if(!file)return;const popup=window.open('about:blank','_blank');if(popup)popup.opener=null;try{const data=unwrap(await db.storage.from(config.documentBucket).createSignedUrl(file.object_path,60));const url=new URL(data.signedUrl);if(url.origin!==new URL(config.supabaseUrl).origin)throw new Error('documentUnavailable');if(popup)popup.location.replace(url.href);else{$('#case-feedback').replaceChildren(element('a',{href:url.href,target:'_blank',rel:'noopener noreferrer'},t('openFile')))}}catch{popup?.close();feedback('#case-feedback','documentUnavailable',true)}});
+$('#case-document-list').addEventListener('click',async event=>{const button=event.target.closest('[data-document]');if(!button)return;const file=state.caseData?.documents.find(item=>item.id===button.dataset.document);if(!file)return;const popup=window.open('about:blank','_blank');if(popup)popup.opener=null;try{let url;if(file.provider==='r2')url=await caseDocumentUrl(db,file.id);else{const data=unwrap(await db.storage.from(config.documentBucket).createSignedUrl(file.object_path,60));url=new URL(data.signedUrl);if(url.origin!==new URL(config.supabaseUrl).origin)throw new Error('documentUnavailable')}if(popup)popup.location.replace(url.href);else{$('#case-feedback').replaceChildren(element('a',{href:url.href,target:'_blank',rel:'noopener noreferrer'},t('openFile')))}}catch{popup?.close();feedback('#case-feedback','documentUnavailable',true)}});
 
 translate();
 function beginRecovery(user){

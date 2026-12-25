@@ -1064,3 +1064,28 @@ test('Visa profile pictures are readable by their owner and authorized Team Acce
   await h.as('customer');assert.equal(await h.count("select 1 from storage.objects where bucket_id='gary-documents'"),1);
  }finally{await h.db.close()}
 });
+
+
+test('Visa intake emails reach Operations oversight or the assigned staff member',async()=>{
+ const h=await setup({teamManagement:true});
+ try{
+  await h.owner();
+  await h.db.exec('create role service_role');
+  await h.db.exec(await sql('migrations/20261224082100_visa_intake_emails.sql'));
+  const request=async(subject)=>(await h.one("insert into public.gary_applications(customer_id,service,subject,request_confirmed) values($1,'visa',$2,true) returning id",[uid.customer,subject])).id;
+  const unassigned=await request('Fixture unassigned'),assigned=await request('Fixture assigned');
+  await h.q('update public.gary_applications set assigned_staff_id=$1 where id=$2',[uid.staff,assigned]);
+  await h.as(null);
+  const chat=(await h.rpc('gary_open_chat',['f'.repeat(64),'Fixture Visitor','fixture@example.test','New chat question',randomUUID(),'visa'])).conversation.id;
+  await h.as('editor');
+  await denied(()=>h.q('select * from public.visa_claim_intake_emails()'));
+  await h.owner();
+  await h.db.exec('set role service_role');
+  const claim=async()=>(await h.q('select * from public.visa_claim_intake_emails()')).rows;
+  const rows=[...await claim(),...await claim()];
+  const oversight=['admin2@example.test','admin@example.test','manager@example.test'].sort();
+  assert.deepEqual(rows.filter(row=>row.record_id===unassigned&&row.kind==='application').map(row=>row.recipient).sort(),oversight);
+  assert.deepEqual(rows.filter(row=>row.record_id===assigned).map(row=>row.recipient),['staff@example.test']);
+  assert.deepEqual(rows.filter(row=>row.record_id===chat&&row.kind==='chat').map(row=>row.recipient).sort(),oversight);
+ }finally{await h.db.close();}
+});

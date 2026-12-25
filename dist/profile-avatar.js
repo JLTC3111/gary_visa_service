@@ -1,4 +1,6 @@
 import {managedAvatarBucket, mountProfilePhoto, readAvatarReferences, renderAvatar, saveProfilePhoto} from './profile-photo-editor.js';
+import {config} from './config.js';
+import {profilePhotoBlob} from './private-files.js';
 
 export {renderAvatar};
 const legacyBucket = 'gary-visa-avatars';
@@ -11,8 +13,8 @@ export function visaAvatarChannel(win, onChange) {
   return channel;
 }
 
-export async function readVisaAvatarReferences(db, ids) {
-  const references = await readAvatarReferences(db, 'visa', ids);
+export async function readVisaAvatarReferences(db, ids, onR2 = config.privateFilesOnR2) {
+  const references = await readAvatarReferences(db, 'visa', ids, 'user_id,version,path' + (onR2 ? ',provider' : ''));
   return new Map(ids.map(id => {
     const reference = references.get(id);
     // A null path on an existing row is a removal. Only untouched accounts
@@ -31,6 +33,7 @@ export function createProfileAvatar({db, doc, t, name, notify, onPhotoChange}) {
     async read(id) {
       const reference = (await readVisaAvatarReferences(db, [id])).get(id);
       if (!reference.path) return reference;
+      if (reference.provider === 'r2') return {...reference, blob: await profilePhotoBlob(db, id)};
       const {data} = await db.storage.from(reference.bucket).download(reference.path);
       return {...reference, path: data || reference.version ? reference.path : null, blob: data};
     },

@@ -20,6 +20,12 @@
   --action-red-hover: #991b1b;
   --action-teal: #0f766e;
   --action-teal-hover: #115e59;
+  --action-publish-tint: #dcfce7;
+  --action-publish-tint-hover: #bbf7d0;
+  --action-publish-ink: #14532d;
+  --action-publish-border: #15803d;
+  --action-publish-progress: #166534;
+  --action-publish-progress-ink: #fff;
 }
 html[data-visa-theme="dark"]:not([data-visa-portal]),
 html[data-visa-staff-theme="dark"]:is([data-visa-portal="staff"], [data-visa-profile]) {
@@ -32,6 +38,12 @@ html[data-visa-staff-theme="dark"]:is([data-visa-portal="staff"], [data-visa-pro
   --action-danger-tint: #432326;
   --action-danger-ink: #fecaca;
   --action-danger-border: #f87171;
+  --action-publish-tint: #123524;
+  --action-publish-tint-hover: #194a32;
+  --action-publish-ink: #bbf7d0;
+  --action-publish-border: #4ade80;
+  --action-publish-progress: #4ade80;
+  --action-publish-progress-ink: #052e16;
 }
 
 :is([data-button-variant="save"], [data-button-variant="publish"], [data-button-variant="confirm"]) {
@@ -83,7 +95,17 @@ html[data-visa-staff-theme="dark"]:is([data-visa-portal="staff"], [data-visa-pro
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-[data-hold-to-confirm="publish"] { --hold-confirm-accent: var(--action-green-hover); }
+/* The tint stays still while the solid fill crosses it; the label switches
+   color at the wave so it remains readable on both sides. */
+[data-hold-to-confirm="publish"] {
+  --action-fill: var(--action-publish-tint);
+  --action-hover: var(--action-publish-tint-hover);
+  --action-ink: var(--action-publish-ink);
+  --action-hover-ink: var(--action-publish-ink);
+  --action-border: var(--action-publish-border);
+  --hold-confirm-fill: var(--action-publish-progress);
+  --hold-confirm-ink: var(--action-publish-progress-ink);
+}
 :is([data-hold-to-confirm="archive"], [data-hold-to-confirm="unpublish"], [data-hold-to-confirm="release"],
     [data-hold-to-confirm="cleanup"][data-button-variant="archive"]) {
   --hold-confirm-accent: var(--action-archive-hover, var(--action-amber-hover));
@@ -212,6 +234,8 @@ html[data-visa-staff-theme="dark"]:is([data-visa-portal="staff"], [data-visa-pro
   [data-button-variant]:active:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) {
     box-shadow: inset 0 2px 4px rgb(0 0 0 / .24) !important;
   }
+  /* Keep the outline while hover and press change the tint. */
+  [data-hold-to-confirm="publish"] { border-color: var(--action-border) !important; }
   [data-button-variant]:focus-visible {
     outline: 2px solid var(--vp-focus, var(--teal, #22645e)) !important;
     outline-offset: 2px !important;

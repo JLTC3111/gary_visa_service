@@ -59,21 +59,23 @@ export function eligibleArticles(entries,now=Date.now()){
 
 // Public CMS images are same-site assets or a verified editorial bucket key.
 // Queries, fragments, private buckets and arbitrary external URLs are excluded.
-export function publicCmsImage(value,origin=newsOrigin){
+export function publicCmsImage(value,origin=newsOrigin,mediaOrigin=config.cmsMediaOrigin){
   if(typeof value!=='string'||/[\\%\s]/.test(value))return '';
   if(/^\/assets\/[a-z0-9_/-]+\.(?:avif|jpe?g|png|webp|svg)$/i.test(value))return new URL(value,origin).href;
-  if(!value.startsWith(`${storageOrigin}/storage/v1/object/public/gary-cms-media/`))return '';
-  const path=value.slice(`${storageOrigin}/storage/v1/object/public/gary-cms-media/`.length);
+  const base=[`${storageOrigin}/storage/v1/object/public/gary-cms-media/`,mediaOrigin&&`${mediaOrigin}/`]
+    .find(prefix=>prefix&&value.startsWith(prefix));
+  if(!base)return '';
+  const path=value.slice(base.length);
   return /^[a-f0-9-]{36}\/[a-f0-9-]{36}\.(?:jpg|png|webp|avif)$/.test(path)?value:'';
 }
 
 // The CMS stores site assets as paths and editorial uploads as bucket URLs.
-export function articleCoverValue(value){
+export function articleCoverValue(value,mediaOrigin=config.cmsMediaOrigin){
   if(value==null)return '';
   if(typeof value!=='string')return null;
   const url=value.trim();
   const reference=url.startsWith(newsOrigin+'/assets/')?url.slice(newsOrigin.length):url;
-  return !reference||publicCmsImage(reference)?reference:null;
+  return !reference||publicCmsImage(reference,newsOrigin,mediaOrigin)?reference:null;
 }
 
 function coverFor(entry,language,origin,fallback=true){

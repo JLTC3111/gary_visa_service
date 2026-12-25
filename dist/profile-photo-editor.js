@@ -4,8 +4,8 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export const managedAvatarBucket = app => `gary-${app}-profile-photos`;
 
-export async function readAvatarReferences(db, app, ids) {
-  const {data, error} = await db.from(`${app}_avatar_profiles`).select('user_id,version,path').in('user_id', ids);
+export async function readAvatarReferences(db, app, ids, columns = 'user_id,version,path') {
+  const {data, error} = await db.from(`${app}_avatar_profiles`).select(columns).in('user_id', ids);
   if (error) throw error;
   return new Map((data || []).map(row => [row.user_id, row]));
 }

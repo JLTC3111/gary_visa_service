@@ -1,5 +1,6 @@
 import {accountRoleLabel, mountAccountMenu} from './account-menu.js';
 import {readVisaAvatarReferences, visaAvatarChannel} from './profile-avatar.js';
+import { profilePhotoUrl } from './private-files.js';
 import {portalCopy} from './portal-copy.js';
 import {db} from './backend.js';
 
@@ -125,6 +126,14 @@ export function mountPublicAccountMenu(doc, client = db) {
       if (key === photoKey && photo && Date.now() < photoExpiry - 30000) return;
       if (key !== photoKey) { photo = ''; photoKey = key; render(); }
       if (!key) return;
+      if (reference.provider === 'r2') {
+        const url = await profilePhotoUrl(client, id);
+        if (!current()) return;
+        photo = url;
+        photoExpiry = Infinity;
+        render();
+        return;
+      }
       const avatar = await client.storage.from(reference.bucket).createSignedUrl(reference.path, 300);
       if (!current()) return;
       photo = avatar.data?.signedUrl ?? '';

@@ -171,6 +171,19 @@ test('semantic palette gives AA text/status contrast and visible form borders ac
  const sidebar=await readFile(new URL('../dist/staff-sidebar.css',import.meta.url),'utf8');assert.match(sidebar,/--visa-nav-bg:var\(--vp-surface/);assert.doesNotMatch(sidebar,/prefers-color-scheme/);assert.match(css,/scrollbar-color:var\(--vp-scrollbar/);assert.match(css,/\.gary-apps-menu/);assert.match(css,/dialog::backdrop/);
 });
 
+test('hold to publish keeps a readable label and a distinct progress fill in both themes',async()=>{
+ const css=await readFile(new URL('../dist/action-buttons.css',import.meta.url),'utf8');
+ const [light,dark]=[...css.matchAll(/--action-publish-tint: [^}]+/g)].map(([block])=>
+  Object.fromEntries([...block.matchAll(/--action-publish-([a-z-]+): (#[0-9a-f]+);/g)].map(([,name,color])=>[name,color.length===4?color.replace(/[0-9a-f]/g,'$&$&'):color])));
+ for(const [name,colors,surface] of [['light',light,'#ffffff'],['dark',dark,'#142838']]){
+  for(const tint of ['tint','tint-hover']){
+   assert.ok(contrast(colors.ink,colors[tint])>=7,`${name} label on ${tint}`);
+   assert.ok(contrast(colors.progress,colors[tint])>=4.5,`${name} progress against ${tint}`);
+  }
+  assert.ok(contrast(colors['progress-ink'],colors.progress)>=7,`${name} label on progress`);
+  assert.ok(contrast(colors.border,surface)>=3,`${name} outline against the dialog`);
+ }
+});
 test('portal theme Squish Switch follows the shared preference and clock changes', () => {
   const h = harness({theme: 'system', hour: 22});
   const switches = mountSquishSwitches(h.d);

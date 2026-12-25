@@ -3,6 +3,7 @@ import {responseError} from './conflict-response.js';
 // membership decisions, queries, or publication snapshots.
 import {articleCategories,articleCoverValue,publicCmsImage} from './cms-articles.js';
 import {titleSlug} from './cms-foundation/content.js';
+import {config} from './config.js';
 import {editorialPhoto,imageOptimizationErrorText,optimizeImage} from './image-optimization.js';
 
 export const agencyCollections=[
@@ -42,7 +43,7 @@ const mediaText={
  AGENCY_CMS_ADMIN_REQUIRED:['Only a CMS administrator can move content to Trash.','Chỉ quản trị viên CMS mới có thể chuyển nội dung vào Thùng rác.'],
  CMS_RECORD_MISSING:['This entry is no longer available. Refresh the list before trying again.','Nội dung này không còn khả dụng. Hãy tải lại danh sách trước khi thử lại.']
 };
-export function createAgencyCmsAdapter({db,isStaff=()=>false,getUser=()=>null}){
+export function createAgencyCmsAdapter({db,isStaff=()=>false,getUser=()=>null,mediaOrigin=config.cmsMediaOrigin}){
  const allowed=()=>{if(!isStaff()||!getUser()?.id)throw Object.assign(new Error('CMS_ACCESS_DENIED'),{code:'42501'})};
  const requestRpc=async(name,args)=>{allowed();return take(await db.rpc(name,args),name)};
  const rpc=async(name,args)=>{
@@ -52,9 +53,19 @@ export function createAgencyCmsAdapter({db,isStaff=()=>false,getUser=()=>null}){
  const imageBucket=()=>db.storage.from('gary-cms-media');
  const presentMedia=row=>({
   ...row,owned:row.uploaded_by===getUser()?.id,
-  url:row.state==='ready'?publicCmsImage(imageBucket().getPublicUrl(row.object_path).data.publicUrl):''
+  url:row.state==='ready'?publicCmsImage(row.provider==='r2'?`${row.public_origin}/${row.object_path}`
+   :imageBucket().getPublicUrl(row.object_path).data.publicUrl,undefined,mediaOrigin):''
  });
- const finishMedia=async item=>{
+ // R2 credentials stay on the server, which also verifies the stored bytes.
+ const r2Media=async(method,item,file)=>{
+  allowed();
+  const {data,error}=await db.functions.invoke('visa-cms-media',{method,body:file,
+   headers:{'x-cms-media-id':item.id,...(file?{'Content-Type':file.type}:{})}});
+  if(!error&&data?.ok===true)return;
+  const code=(await error?.context?.json?.().catch(()=>null))?.error;
+  throw new Error(Object.hasOwn(mediaText,code??'')?code:'CMS_MEDIA_MISSING');
+ };
+ const registerMedia=async item=>{
   const row=await rpc('gary_cms_register_media',{
    p_path:item.object_path,p_name:item.file_name,p_mime:item.mime_type,p_size:item.size_bytes,
    p_alt_en:item.alt_en,p_alt_vi:item.alt_vi
@@ -64,16 +75,21 @@ export function createAgencyCmsAdapter({db,isStaff=()=>false,getUser=()=>null}){
   if(!ready.url)throw new Error('CMS_MEDIA_NOT_PUBLIC');
   return ready;
  };
+ const finishMedia=async item=>{
+  if(item.provider==='r2')await r2Media('POST',item);
+  return registerMedia(item);
+ };
  const storeMedia=async(item,file)=>{
   allowed();
   try{
+   if(item.provider==='r2'){await r2Media('PUT',item,file);return await registerMedia(item);}
    const upload=await imageBucket().upload(item.object_path,file,{upsert:false,contentType:file.type,cacheControl:'300'});
    if(upload.error)throw upload.error;
   }catch(error){
    // Storage may have accepted the upload before its response was lost.
    try{return await finishMedia(item);}catch{throw error;}
   }
-  return finishMedia(item);
+  return registerMedia(item);
  };
  const prepareMedia=file=>optimizeImage(file,editorialPhoto,{inputMax:5242880});
  const resumeMedia=async(item,file)=>{
@@ -109,7 +125,7 @@ export function createAgencyCmsAdapter({db,isStaff=()=>false,getUser=()=>null}){
    return imageOptimizationErrorText(error,language)||(values[error?.message]||mediaText[error?.message])?.[language==='vi'?1:0];
   },
   mediaPolicy:{mimeTypes:Object.keys(imageExtensions),maxBytes:5242880,publicImages:true},
-  coverUrl:publicCmsImage,
+  coverUrl:(value,origin)=>publicCmsImage(value,origin,mediaOrigin),
   async capabilities(){
    const caps=await rpc('gary_cms_capabilities');
    const canEdit=caps.role==='editor'||caps.role==='admin';
@@ -132,7 +148,7 @@ export function createAgencyCmsAdapter({db,isStaff=()=>false,getUser=()=>null}){
   async save(record,{expectedVersion}={}){
    if(record?.kind==='article'){
     const current=record.data?.image_url;
-    const cover=articleCoverValue(current);
+    const cover=articleCoverValue(current,mediaOrigin);
     if(cover===null)throw Object.assign(new Error('CMS_MEDIA_NOT_PUBLIC'),{code:'23514'});
     if(current!==undefined&&current!==cover)record={...record,data:{...record.data,image_url:cover}};
    }
@@ -158,7 +174,7 @@ export function createAgencyCmsAdapter({db,isStaff=()=>false,getUser=()=>null}){
     return (rows??[]).map(row=>presentMedia({...row,state:'ready'}));
    }
    const request=db.from('gary_cms_media')
-    .select('id,file_name,object_path,mime_type,size_bytes,created_at,uploaded_by,state,version,alt_en,alt_vi,caption_en,caption_vi')
+    .select('*') // Includes the provider columns once their migration is applied.
     .order('created_at',{ascending:false}).limit(200);
    const rows=take(await request.neq('state','removed'));
    return (rows??[]).map(presentMedia);
@@ -184,7 +200,7 @@ export function createAgencyCmsAdapter({db,isStaff=()=>false,getUser=()=>null}){
    const prepared=await rpc('gary_cms_prepare_media_removal',{p_id:id});
    if(prepared.state==='removed')return;
    if(prepared.state!=='deleting'||!prepared.object_path)throw mediaPending();
-   await imageBucket().remove([prepared.object_path]).catch(()=>null);
+   await (prepared.provider==='r2'?r2Media('DELETE',prepared):imageBucket().remove([prepared.object_path])).catch(()=>null);
    // Confirm the actual object state even if Storage returned an error or a
    // previous attempt already removed the file.
    let removed;

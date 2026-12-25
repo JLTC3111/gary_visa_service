@@ -1,4 +1,5 @@
 import { HoldToDelete } from './hold-to-confirm.js';
+import { removeCaseFile } from './private-files.js';
 import {workspaceUI} from './workspace-ui.js';
 import {isConflictResponse} from './conflict-response.js';
 
@@ -194,6 +195,15 @@ export function createTrash({db,doc,t,isStaff,isOwner=()=>false,kinds=()=>['case
     if(!current())return false;
     if(result?.id!==record.id)throw new Error('Unconfirmed permanent deletion');
     if(result.deleted===true)return true;
+    if(isCase&&result.deleted===false&&Array.isArray(result.files)&&result.files.length){
+     record.purge_started=true;
+     if(result.files.some(id=>typeof id!=='string'||attempted.has(id)))throw new Error('AGENCY_PURGE_STORAGE_PENDING');
+     for(const id of result.files){
+      attempted.add(id);
+      try{await removeCaseFile(db,id);}catch{throw new Error('AGENCY_PURGE_STORAGE_PENDING');}
+     }
+     continue;
+    }
     if(!isCase||result.deleted!==false||!Array.isArray(result.paths)||!result.paths.length)throw new Error('Invalid Storage purge response');
     record.purge_started=true;
     if(result.paths.some(path=>typeof path!=='string'||!path.startsWith(record.id+'/')||attempted.has(path)))throw new Error('AGENCY_PURGE_STORAGE_PENDING');

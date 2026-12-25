@@ -3,6 +3,7 @@ import {workspaceUI} from './workspace-ui.js';
 import {isConflictResponse} from './conflict-response.js';
 import {initFormControls} from './form-controls.js';
 import {readVisaAvatarReferences,renderAvatar} from './profile-avatar.js';
+import { profilePhotoUrl } from './private-files.js';
 import {narrowWorkspaceCopy} from './workspace-copy.js';
 
 const choices = {operations:['staff','manager'],cms:['editor','publisher']};
@@ -344,8 +345,10 @@ export function createStaffAccess({
   try{
    const references=await readVisaAvatarReferences(db,ids);
    const groups=new Map();
-   for(const [id,{bucket,path}] of references){
+   const onR2=[];
+   for(const [id,{bucket,path,provider}] of references){
     if(!path)continue;
+    if(provider==='r2'){onR2.push(id);continue;}
     if(!groups.has(bucket))groups.set(bucket,new Map());
     groups.get(bucket).set(path,id);
    }
@@ -353,6 +356,7 @@ export function createStaffAccess({
     const {data}=await db.storage.from(bucket).createSignedUrls([...paths.keys()],600);
     return (data||[]).filter(item=>item.signedUrl&&paths.has(item.path)).map(item=>[paths.get(item.path),item.signedUrl]);
    }));
+   batches.push((await Promise.all(onR2.map(async id=>{try{return [id,await profilePhotoUrl(db,id)];}catch{return null;}}))).filter(Boolean));
    if(generation!==state.generation||request!==state.request||!canView())return;
    state.photos=new Map(batches.flat());
    const members=new Map(state.members.map(member=>[member.user_id,member]));

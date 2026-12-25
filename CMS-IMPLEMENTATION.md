@@ -79,3 +79,7 @@ CMS tests use JSDOM, mock clients and in-memory PGlite. They do not contact or m
 - Working drafts/review/public snapshots are protected, but a multi-author review policy requiring a different reviewer from the author is not implemented.
 - Structured visa cases, deadlines, private document review and billing remain outside this CMS increment, as requested.
 - The application retains independent Agency staff/Auth lifecycle behavior. This change does not resolve the pre-existing global credential-administration issue in the shared Auth project.
+
+## Optional R2 image storage
+
+New CMS images can be stored in Cloudflare R2. The feature is off by default and existing images stay on Supabase. Follow [the activation guide](docs/r2-cms-media-activation.md) in order. Case documents and profile photos have [their own guide](docs/r2-private-files-activation.md).
