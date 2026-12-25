@@ -69,6 +69,8 @@ Messages persist in Supabase and deliver through WebSocket invalidations. Databa
 
 Guest access uses a browser-generated 256-bit token whose SHA-256 hash stays in a private table. The browser stores the token only in this tab's `sessionStorage`, never a URL. Authenticated threads also require the matching logged-in account. Clearing a chat removes local access; changing accounts clears the previous account's cached transcript. Send retries reuse UUIDs so an interrupted request cannot duplicate messages.
 
+Visitors who are not signed in can start 5 chats an hour from one connection, and 30 an hour altogether. Existing chats and signed-in customers are not affected. To change the numbers, add a migration that replaces `gary_private.limit_visitor_chats`. Addresses are kept only as keyed fingerprints, until the first new chat after their hour ends.
+
 The widget checks API readiness before sending. Missing backend setup shows a clear unavailable state, rather than offering a submit button that cannot work. Transient send failures preserve the message and mark it unsent. Private CRM notes remain separate from customer-visible replies. There is no AI agent, automatic email notification or promise that staff are online when nobody has chosen Go online.
 
 ## Form controls

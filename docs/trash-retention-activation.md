@@ -1,5 +1,7 @@
 # Gary Visa Trash activation
 
+**Status on 25 December 2026:** the live project has one active Visa Owner, and both Trash periods are set to 30 days. The Owner can change them with the call in step 4. The rest of this page describes the first setup.
+
 Production inspection found zero active protected Visa Owners and zero configured Trash policies. The existing staff membership and protected Visa Owner marker are distinct. The retention RPC requires the active protected Owner marker. A missing policy blocks permanent deletion with `AGENCY_PURGE_POLICY_MISSING`.
 
 ## Manual protected Owner enrollment
