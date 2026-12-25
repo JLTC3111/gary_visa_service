@@ -8,7 +8,7 @@ export const config = Object.freeze({
   cmsMediaOrigin: 'https://visa-media.garyagency.com',
   // Set true only after the private R2 migration and functions are live. The
   // database then decides whether each new file uses R2.
-  privateFilesOnR2: false,
+  privateFilesOnR2: true,
   documentBucket: 'gary-documents',
   maxDocumentBytes: 10 * 1024 * 1024
 });

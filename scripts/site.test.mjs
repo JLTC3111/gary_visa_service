@@ -547,6 +547,8 @@ test('case writes survive a failed refresh and the retry only reads',async t=>{
  db.from=table=>fail&&table==='gary_application_events'?{
   select(){return this},eq(){return this},order(){return this},error:new Error('read failed')
  }:from(table);
+ // Null means the database keeps new documents in Supabase.
+ const rpc=db.rpc;db.rpc=async(name,args)=>name==='gary_reserve_document'?{data:null}:rpc(name,args);
  db.storage.from=()=>({upload:async()=>({data:{}})});
  for(const kind of ['message','note','document']){
   if(kind==='document'){
