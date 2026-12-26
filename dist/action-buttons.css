@@ -28,7 +28,7 @@
   --action-publish-progress-ink: #fff;
 }
 html[data-visa-theme="dark"]:not([data-visa-portal]),
-html[data-visa-staff-theme="dark"]:is([data-visa-portal="staff"], [data-visa-profile]) {
+html[data-visa-staff-theme="dark"][data-visa-portal] {
   --action-archive-tint: #392819;
   --action-archive-ink: #fed7aa;
   --action-archive-border: #d68f49;

@@ -91,6 +91,51 @@ test('On-site guest chat stays on the page, restores its tab session and preserv
  }finally{dom.window.close()}
 });
 
+test('The contact form reaches the staff inbox through the chat, once, and says why when it cannot',async()=>{
+ const enquiry={name:'Alex',email:'alex@example.test',service:'work',message:'Hello Gary Agency, please reply by Email: alex@example.test'};
+ async function open({stored,member,deleted}={}){
+  const dom=await page('index.html'),w=dom.window,doc=w.document,id=randomUUID(),calls=[],stored_messages=[],user=member===undefined?null:{id:randomUUID(),email:'x@example.test'};let fault=null,lost=false,gone=!!deleted;
+  if(stored){stored_messages.push({id:randomUUID(),sender_type:'visitor',body:'An earlier question',created_at:new Date().toISOString()});w.sessionStorage.setItem('gary-site-chat-v1',JSON.stringify({owner:'guest',id,token:'a'.repeat(64)}))}
+  const client={auth:{getSession:async()=>({data:{session:user?{user}:null},error:null}),getUser:async()=>({data:{user},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},rpc:async(name,args)=>{
+   calls.push({name,args});const conversation={id,status:'open'};
+   if(name==='gary_my_access')return {data:{member,operations:member?'staff':null},error:null};
+   if(name==='gary_live_chat_health')return {data:{version:2,ready:true,server_time:new Date().toISOString(),available_until:null},error:null};
+   if(name==='gary_open_chat')gone=false;else if(gone)return {data:null,error:{code:'42501',message:'Conversation unavailable.'}};
+   if(['gary_open_chat','gary_send_chat_message'].includes(name)){
+    if(fault)return {data:null,error:{code:fault,message:'refused'}};
+    const body=args.p_message??args.p_body,known=stored_messages.find(item=>item.client_message_id===args.p_client_message_id);
+    if(!known&&!(name==='gary_open_chat'&&stored_messages.length))stored_messages.push({id:randomUUID(),client_message_id:args.p_client_message_id,sender_type:'visitor',body,created_at:new Date().toISOString()});
+    if(lost){lost=false;return {data:null,error:{message:'The answer was lost'}}}
+    return name==='gary_open_chat'?{data:{conversation,messages:[...stored_messages],has_more:false},error:null}:{data:{id:stored_messages.at(-1).id},error:null};
+   }
+   return {data:{conversation,messages:[...stored_messages],has_more:false},error:null};
+  }};
+  const widget=createChatWidget({client,doc,profileFor:async()=>{}});await widget.ready;
+  const send=async(message=enquiry.message)=>{const detail={...enquiry,message};doc.dispatchEvent(new w.CustomEvent('gary:enquiry',{detail}));const answer=await detail.answer;await flush();return answer};
+  return {dom,doc,calls,messages:stored_messages,send,fail:code=>{fault=code},lose:()=>{lost=true},remove:()=>{gone=true;stored_messages.length=0},names:()=>calls.map(call=>call.name).filter(name=>/open_chat|send_chat/.test(name))};
+ }
+ // A first message opens a conversation with the details staff need.
+ let h=await open();try{
+  h.doc.querySelector('#chat-first-message').value='A half-written question';
+  assert.equal(await h.send(),'sent');const opening=h.calls.find(call=>call.name==='gary_open_chat').args;
+  assert.deepEqual([opening.p_name,opening.p_email,opening.p_service,opening.p_message],[enquiry.name,enquiry.email,enquiry.service,enquiry.message]);
+  assert.match(h.doc.querySelector('#chat-messages').textContent,/please reply by Email/);assert.equal(h.doc.querySelector('#chat-reply').value,'A half-written question','an unfinished chat message is kept');
+  assert.equal(await h.send('A second enquiry'),'sent');assert.deepEqual(h.names(),['gary_open_chat','gary_send_chat_message']);assert.equal(h.messages.length,2);
+ }finally{h.dom.window.close()}
+ // An open conversation continues.
+ h=await open({stored:true});try{assert.equal(await h.send(),'sent');assert.deepEqual(h.names(),['gary_send_chat_message']);assert.deepEqual(h.messages.map(item=>item.body),['An earlier question',enquiry.message]);}finally{h.dom.window.close()}
+ // A conversation that staff deleted is replaced by a new one, whether the page knew about it or not.
+ h=await open({stored:true});try{h.remove();assert.equal(await h.send(),'sent');assert.deepEqual(h.names(),['gary_send_chat_message','gary_open_chat']);assert.deepEqual(h.messages.map(item=>item.body),[enquiry.message]);assert.doesNotMatch(h.doc.querySelector('#chat-messages').textContent,/An earlier question/);}finally{h.dom.window.close()}
+ h=await open({stored:true,deleted:true});try{h.messages.length=0;assert.equal(await h.send(),'sent');assert.deepEqual(h.names(),['gary_open_chat']);assert.equal(h.messages.length,1);}finally{h.dom.window.close()}
+ // Trying again after a lost answer does not send the same text twice. Changed text is sent as well.
+ h=await open();try{h.lose();assert.equal(await h.send(),'failed');assert.equal(await h.send(),'sent');assert.equal(h.messages.length,1);}finally{h.dom.window.close()}
+ h=await open();try{h.lose();assert.equal(await h.send('First wording'),'failed');assert.equal(await h.send('Better wording'),'sent');assert.deepEqual(h.messages.map(item=>item.body),['First wording','Better wording']);}finally{h.dom.window.close()}
+ h=await open({stored:true});try{h.lose();assert.equal(await h.send(),'failed');assert.equal(await h.send(),'sent');assert.equal(h.messages.length,2);}finally{h.dom.window.close()}
+ // Each refusal has its own answer, and staff accounts never open a conversation.
+ h=await open();try{for(const [code,answer]of [['P0001','limited'],['22023','details'],['XX000','failed']]){h.fail(code);assert.equal(await h.send(),answer)}h.fail(null);assert.equal(await h.send(),'sent');}finally{h.dom.window.close()}
+ h=await open({member:true});try{assert.equal(await h.send(),'staff');assert.deepEqual(h.names(),[]);}finally{h.dom.window.close()}
+});
+
 test('Signing out clears an authenticated chat and its local capability',async()=>{
  const dom=await page('portal.html'),doc=dom.window.document,id=randomUUID(),owner=randomUUID();let user={id:owner,email:'customer@example.test',user_metadata:{full_name:'Customer'}},authChanged;
  dom.window.sessionStorage.setItem('gary-site-chat-v1',JSON.stringify({owner,id,token:'e'.repeat(64)}));

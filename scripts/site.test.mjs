@@ -25,17 +25,52 @@ function environment(html,url='http://localhost:4173/'){
  window.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});window.HTMLElement.prototype.scrollIntoView=function(){};
  window.HTMLDialogElement.prototype.showModal=function(){this.open=true};window.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new window.Event('close'))};return dom;
 }
-test('Public site filters, translates, recommends services and safely prepares enquiries',async()=>{
+test('Every phone number on the home page calls that number, or opens it on WhatsApp',async()=>{
+ const doc=new JSDOM(await readFile(new URL('../dist/index.html',import.meta.url),'utf8')).window.document,walker=doc.createTreeWalker(doc.body,4),found=new Set(),whatsapp='84363327342';
+ while(walker.nextNode()){
+  const digits=walker.currentNode.data.match(/\+84[\d ]{9,}/)?.[0].replace(/\D/g,'');if(!digits)continue;
+  found.add(digits);assert.equal(walker.currentNode.parentElement.closest('a')?.getAttribute('href'),digits===whatsapp?'https://wa.me/'+digits:'tel:+'+digits);
+ }
+ assert.deepEqual([...found].sort(),['84356175046',whatsapp,'84977654134']);
+ const mail=doc.querySelector('.contact-copy a[href^="mailto:"]');assert.equal(mail.getAttribute('href'),'mailto:info@garyagency.com');assert.equal(mail.querySelector('strong').textContent,'info@garyagency.com');assert.ok(doc.querySelector(mail.querySelector('.contact-icon use').getAttribute('href')),'the email icon exists');
+ for(const link of doc.querySelectorAll('a[href*="wa.me"]'))assert.equal(link.getAttribute('href'),'https://wa.me/'+whatsapp);
+});
+test('Public site filters, translates, explains services and sends enquiries',async()=>{
  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');const dom=environment(html);const w=dom.window,doc=w.document;
  const bundle=await build({entryPoints:['dist/app.js'],bundle:true,write:false,format:'iife',platform:'browser'});w.eval(bundle.outputFiles[0].text);
  assert.equal(doc.querySelector('#services-more').hidden,true,'the four source services need no expand control');
  doc.querySelector('[data-filter=settle]').click();assert.equal(doc.querySelectorAll('.service-card:not([hidden])').length,2);assert.ok(doc.querySelector('.service-card[data-service=visa]').hidden);
  doc.querySelector('[data-lang=vi]').click();assert.equal(doc.documentElement.lang,'vi');assert.equal(doc.querySelector('#hero-title').textContent,'Hành trình mới bắt đầu từ đây.');assert.equal(doc.querySelector('#enquiry-name').placeholder,'Chúng tôi nên gọi bạn là gì?');
- doc.querySelector('#finder-goal').value='work';doc.querySelector('#finder-form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));assert.ok(!doc.querySelector('#finder-result').hidden);doc.querySelector('#finder-result button').click();assert.equal(doc.querySelector('#service-dialog-title').textContent,'Giấy phép lao động');assert.ok(doc.querySelector('#service-dialog').open);
+ assert.equal(doc.querySelectorAll('#hero-service,#finder-goal,.service-finder').length,1,'the page has one service picker');
+ doc.querySelector('#hero-service').value='work';doc.querySelector('#hero-service').dispatchEvent(new w.Event('change',{bubbles:true}));doc.querySelector('#hero-review-service').click();assert.equal(doc.querySelector('#service-dialog-title').textContent,'Giấy phép lao động');assert.ok(doc.querySelector('#service-dialog').open);
  doc.querySelector('#service-enquire').click();assert.equal(doc.querySelector('#enquiry-service').value,'work');assert.equal(doc.querySelector('#service-dialog').open,false);
- doc.querySelector('[data-lang=en]').click();doc.querySelector('#enquiry-name').value='Alex';doc.querySelector('#enquiry-message').value='<img src=x onerror=alert(1)> & a question';doc.querySelector('#enquiry-form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));assert.ok(doc.querySelector('#enquiry-dialog').open);assert.match(doc.querySelector('#enquiry-preview').textContent,/My name is Alex/);assert.equal(doc.querySelector('#enquiry-preview img'),null,'enquiry content never becomes HTML');
- let copied='';Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text=>{copied=text}}});doc.querySelector('#copy-enquiry').click();await flush();assert.match(copied,/Work permits/);assert.match(doc.querySelector('#copy-status').textContent,/copied/);
- doc.querySelector('[data-close-dialog=enquiry-dialog]').click();assert.equal(doc.body.classList.contains('dialog-open'),false);
+ const $=selector=>doc.querySelector(selector),submit=async()=>{$('#enquiry-form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await flush()};
+ doc.querySelector('[data-lang=en]').click();$('#enquiry-name').value='Alex';$('#enquiry-message').value='<img src=x onerror=alert(1)> & a question';
+ await submit();assert.equal($('#enquiry-dialog').open??false,false,'nothing is sent without a way to reply');
+ // The contact field follows the chosen way to reply, and keeps what was typed for the other one.
+ const contact=$('#enquiry-contact'),choose=value=>{$('#enquiry-reply').value=value;$('#enquiry-reply').dispatchEvent(new w.Event('change',{bubbles:true}))};
+ for(const [value,valid]of [['alex',false],['alex@example',false],['alex@example.test',true]]){contact.value=value;assert.equal(contact.checkValidity(),valid,value)}
+ choose('whatsapp');assert.equal(contact.type,'tel');assert.equal(contact.value,'');assert.equal($('[for=enquiry-contact]').textContent,'Your phone number *');
+ for(const [value,valid]of [['12345',false],['call me maybe',false],['+44 (0)20 7946-0958',true],['0356175046',true]]){contact.value=value;assert.equal(contact.checkValidity(),valid,value)}
+ doc.querySelector('[data-lang=vi]').click();assert.equal($('[for=enquiry-contact]').textContent,'Số điện thoại của bạn *');doc.querySelector('[data-lang=en]').click();assert.equal(contact.value,'0356175046');
+ choose('email');assert.equal(contact.value,'alex@example.test');choose('whatsapp');
+ // Without the chat, the visitor is told that nothing was sent and can still copy the message.
+ await submit();assert.ok($('#enquiry-dialog').open);assert.match($('#enquiry-dialog-title').textContent,/hasn’t gone through/);assert.equal($('#enquiry-sent').hidden,true);
+ assert.match($('#enquiry-preview').textContent,/My name is Alex\.\nPlease reply by WhatsApp: 0356175046/);assert.equal($('#enquiry-preview img'),null,'enquiry content never becomes HTML');
+ // WhatsApp opens with the message filled in, at the number shown on the page.
+ const whatsapp=new URL($('#enquiry-whatsapp').href),row=$('.contact-copy a[href^="https://wa.me/"]');
+ assert.equal(whatsapp.origin+whatsapp.pathname,'https://wa.me/84363327342');assert.equal(whatsapp.searchParams.get('text'),$('#enquiry-preview').textContent);
+ assert.equal(row.href,'https://wa.me/84363327342');assert.equal(row.querySelector('strong').textContent.replace(/\D/g,''),'84363327342');assert.ok($(row.querySelector('.contact-icon use').getAttribute('href')),'the WhatsApp icon exists');
+ let copied='';Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text=>{copied=text}}});$('#copy-enquiry').click();await flush();assert.match(copied,/Work permits/);assert.match($('#copy-status').textContent,/copied/);
+ doc.querySelector('.edit-enquiry').click();assert.equal(doc.body.classList.contains('dialog-open'),false);assert.equal($('#enquiry-name').value,'Alex','the form keeps what was typed');
+ // With it, the message goes out once and the form starts again.
+ const sent=[];let answer=Promise.resolve('limited');doc.addEventListener('gary:enquiry',event=>{sent.push(event.detail);event.detail.answer=answer});
+ await submit();assert.match($('#enquiry-dialog-intro').textContent,/a lot of messages in the past hour/);assert.equal($('#enquiry-name').value,'Alex');doc.querySelector('.edit-enquiry').click();
+ let finish;answer=new Promise(resolve=>{finish=resolve});const button=$('#enquiry-form [type=submit]');await submit();assert.equal(button.disabled,true);assert.equal(button.textContent.trim(),'Sending…');await submit();assert.equal(sent.length,2,'a second press does not send twice');
+ finish('sent');await flush();assert.equal(button.disabled,false);assert.equal(button.textContent.trim(),'Send my enquiry');
+ assert.deepEqual([sent[1].name,sent[1].email,sent[1].service],['Alex','','work']);assert.match(sent[1].message,/WhatsApp: 0356175046[\s\S]*a question/);
+ assert.match($('#enquiry-dialog-title').textContent,/We have your message/);assert.equal($('#enquiry-unsent').hidden,true);assert.equal($('#enquiry-name').value,'');assert.equal(contact.type,'email');
+ $('#enquiry-sent [data-close-dialog]').click();assert.equal($('#enquiry-dialog').open,false);
  doc.querySelector('#menu-toggle').click();assert.equal(doc.querySelector('#menu-toggle').getAttribute('aria-expanded'),'true');doc.querySelector('#mobile-nav a').click();assert.equal(doc.querySelector('#menu-toggle').getAttribute('aria-expanded'),'false');
  dom.window.close();
 });

@@ -5,7 +5,7 @@ body :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,t
 body :is(input,select,textarea):hover:not(:disabled):not(:focus){border-color:var(--control-border-hover)}
 body :is(input,select,textarea):focus{border-color:var(--control-focus);background-color:var(--vp-surface,#fff);outline:1px solid var(--control-focus);outline-offset:2px;box-shadow:none}
 body :is(input,select,textarea):disabled{cursor:not-allowed;background-color:var(--vp-control,#f2f5ef);color:var(--vp-muted,#8a9991);opacity:.75}
-body :is(input,textarea)::placeholder{color:var(--vp-muted,#96a69b);opacity:1}
+body :is(input,textarea)::placeholder{color:var(--vp-muted,var(--muted));opacity:1}
 select{cursor:pointer;background-image:url('./assets/chevron-down.svg');background-position:right 13px center;background-repeat:no-repeat;background-size:12px;white-space:nowrap;text-overflow:ellipsis}
 body select{padding-right:36px!important}
 select::-ms-expand{display:none}
@@ -26,7 +26,7 @@ input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px var(--control-surface) in
 .select-menu-option[aria-selected=true]::after{content:'';position:absolute;right:13px;top:50%;width:5px;height:9px;border-right:1.25px solid var(--vp-line,#64866f);border-bottom:1.25px solid var(--vp-line,#64866f);transform:translateY(-65%) rotate(45deg)}
 .select-menu-option[aria-disabled=true]{color:var(--vp-muted,#a0ada3);cursor:default;font-weight:400}
 .select-menu-option[aria-disabled=true]::after{display:none}
-.floating-chat,.portal-body .floating-chat{background:var(--chat-accent);border:.75px solid var(--vp-line,#ffffff30);color:var(--vp-on-brand,#fff);box-shadow:0 6px 24px var(--vp-shadow-color,#a7583e30);transition:background-color .18s,box-shadow .18s,transform .18s}
+.floating-chat,.portal-body .floating-chat{background:var(--chat-accent);border:.75px solid var(--vp-line,#ffffff30);color:#fff;box-shadow:0 6px 24px var(--vp-shadow-color,#a7583e30);transition:background-color .18s,box-shadow .18s,transform .18s}
 .floating-chat:hover,.portal-body .floating-chat:hover{background:var(--chat-accent-hover);box-shadow:0 8px 28px var(--vp-shadow-color,#a7583e3b);transform:translateY(-2px)}
 .floating-chat[aria-expanded=true],.portal-body .floating-chat[aria-expanded=true]{background:var(--chat-accent-hover)}
 @media(max-width:649px){.select-menu{font-size:15px}.select-menu-option{min-height:44px;padding-block:11px}body :is(input,select,textarea){scroll-margin-block:24px}}

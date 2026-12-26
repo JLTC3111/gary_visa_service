@@ -19,6 +19,26 @@ async function publicPage(){
  w.eval(bundle.outputFiles[0].text);return {dom,w,d:w.document,errors};
 }
 
+test('hovered filters and links keep their theme colours; text buttons and the chat status stay readable',async()=>{
+ const [base,design,chat]=await Promise.all(['styles.css','public-design.css','chat.css'].map(name=>readFile(new URL('../dist/'+name,import.meta.url),'utf8')));
+ assert.match(design,/\.visa-public \.filter\.active,\.visa-public \.filter\.active:hover \{[^}]*background:var\(--visa-accent\)[^}]*color:var\(--visa-bg\)/);
+ assert.doesNotMatch(base,/\.button-tertiary:hover\{[^}]*color:/);
+ assert.match(base,/:where\(button\)\.text-link\{[^}]*border:0;background:transparent/);
+ assert.match(chat,/:where\(\.site-chat\) \.inline-button\{[^}]*border:0;background:transparent/);
+ assert.match(design,/\.visa-public \.chat-live-availability \{ color:var\(--visa-muted\); \}/);
+});
+
+test('chat and portal text, phone fields and the skip link stay readable, and one service picker is left',async()=>{
+ const [base,design,chat,portal,tools]=await Promise.all(['styles.css','public-design.css','chat.css','portal.css','workspace-tools.css'].map(name=>readFile(new URL('../dist/'+name,import.meta.url),'utf8')));
+ assert.deepEqual([...chat.matchAll(/font-size:([\d.]+)px/g)].map(match=>+match[1]).filter(size=>size<11),[],'nothing in the chat is smaller than 11px');
+ for(const selector of ['.document-reminder','.document-row small','.upload-form>p','.staff-status-form>p','.auth-eyebrow','.request-dialog>.eyebrow'])for(const match of portal.matchAll(new RegExp(`${selector.replace(/[.>]/g,'\\$&')}[^{}]*\\{[^}]*font-size:([\\d.]+)px`,'g')))assert.ok(+match[1]>=11,`${selector}: ${match[1]}px`);
+ // iPhones zoom the page in on fields under 16px. These sizes must come after the general ones, which weigh the same.
+ for(const [css,general,phone]of [[portal,'.profile-panel input,.profile-panel select,.request-dialog','.profile-panel input,.profile-panel select,.compose-form>textarea{font-size:16px}'],[tools,'.chat-queue-filters input,.chat-queue-filters select,.chat-thread-tools select{font-size:14px','.chat-queue-filters input,.chat-queue-filters select,.chat-thread-tools select{font-size:16px}']])assert.ok(css.includes(general)&&css.lastIndexOf(phone)>css.lastIndexOf(general),phone);
+ assert.match(design,/\.visa-public \.skip-link \{ background:var\(--visa-text\);color:var\(--visa-bg\); \}/);
+ assert.doesNotMatch(base,/html\[lang=vi\] \.service-category\{font-size/,'Vietnamese service labels are as large as the English ones');
+ assert.doesNotMatch(base+design,/finder/);
+});
+
 test('Visa service discovery sits below the cinematic hero and keeps details and enquiry journey',async()=>{
  const h=await publicPage();try{
   const {d,w}=h,hero=d.querySelector('.visa-service-discovery'),select=d.querySelector('#hero-service');

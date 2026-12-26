@@ -1,4 +1,4 @@
-/* Staff workspaces and the signed-in profile share the website appearance preference. */
+/* Every portal page shares the website appearance preference. */
 const words = {
   en: {
     preferences: 'Site preferences',
@@ -123,14 +123,15 @@ export function mountPortalTheme(doc = document) {
     const staff = role ? role === 'staff' : selectedArea === 'staff';
     root.dataset.visaPortal = staff ? 'staff' : 'customer';
     const profile = role === 'customer' && doc.body.dataset.visaView === 'profile';
-    const themed = staff || profile;
+    const choosesTheme = staff || profile;
     root.toggleAttribute('data-visa-profile', profile);
     // One resolved preference drives the host and all current/future overlays.
     // Retain the former sidebar attribute as a compatibility alias, never a second preference.
     root.dataset.visaStaffTheme = win.garyVisaPreferences?.resolvedTheme || root.dataset.visaTheme || 'light';
-    root.style.colorScheme = themed ? root.dataset.visaStaffTheme : 'light';
-    if (group) group.hidden = !themed;
-    if (!themed) setOpen(false);
+    root.style.colorScheme = root.dataset.visaStaffTheme;
+    // Customers choose their appearance on My profile; it then applies to every page.
+    if (group) group.hidden = !choosesTheme;
+    if (!choosesTheme) setOpen(false);
     const t = copy();
     if (context) {
       context.hidden = role !== 'staff';
@@ -162,7 +163,7 @@ export function mountPortalTheme(doc = document) {
       control.value = win.garyVisaPreferences?.theme || 'automatic';
     }
     const meta = doc.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = themed && root.dataset.visaStaffTheme === 'dark' ? '#0D1924' : '#173954';
+    if (meta) meta.content = root.dataset.visaStaffTheme === 'dark' ? '#0D1924' : '#173954';
     layout();
   }
   const change = () => { win.setGaryVisaTheme?.(control.value); };

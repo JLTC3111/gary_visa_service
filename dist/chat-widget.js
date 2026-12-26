@@ -6,7 +6,7 @@ import {createLiveRoom,createSupportWatch,liveTimeLeft,isChatSetupError} from '.
 export function createChatWidget({client=db,doc=document,profileFor=ensureProfile,requestTimeout=10000}={}){
  const win=doc.defaultView,$=selector=>doc.querySelector(selector),storageKey='gary-site-chat-v1';
  if(!$('#site-chat'))return null;
- const s={owner:'guest',user:null,role:null,canInbox:false,conversation:null,messages:[],more:false,record:null,pending:null,generation:0,reading:false,readAgain:false,sending:false,initialized:false,identityError:false,refreshFailed:false,restoreFailed:false,readDenied:false,notice:null,rendered:'',storageBlocked:false,setup:false,healthKnown:false,healthAt:0,online:false,supportConnected:false,roomConnected:false,live:null};
+ const s={owner:'guest',user:null,role:null,canInbox:false,conversation:null,messages:[],more:false,record:null,pending:null,enquiry:null,generation:0,reading:false,readAgain:false,sending:false,initialized:false,identityError:false,refreshFailed:false,restoreFailed:false,readDenied:false,notice:null,rendered:'',storageBlocked:false,setup:false,healthKnown:false,healthAt:0,online:false,supportConnected:false,roomConnected:false,live:null};
  let room,watch,availabilityTimer,typingTimer,initializing;
  const language=()=>doc.documentElement.lang==='vi'?'vi':'en',t=key=>chatCopy[language()][key]||chatCopy.en[key]||key;
  const el=(tag,attrs={},children=[])=>{const node=doc.createElement(tag);for(const [key,value]of Object.entries(attrs))node.setAttribute(key,String(value));for(const child of(Array.isArray(children)?children:[children]))node.append(typeof child==='string'?doc.createTextNode(child):child);return node};
@@ -48,7 +48,7 @@ export function createChatWidget({client=db,doc=document,profileFor=ensureProfil
   if(left>0)typingTimer=win.setTimeout(()=>{$('#chat-typing').hidden=true},Math.min(left+50,6500));
  }
  function reset(accountChanged=false){
-  s.generation++;initializing=null;room?.close();room=null;s.roomConnected=false;s.record=null;s.conversation=null;s.messages=[];s.more=false;s.pending=null;s.live=null;s.rendered='';s.reading=false;s.readAgain=false;s.sending=false;s.refreshFailed=false;s.restoreFailed=false;s.readDenied=false;
+  s.generation++;initializing=null;room?.close();room=null;s.roomConnected=false;s.record=null;s.conversation=null;s.messages=[];s.more=false;s.pending=null;s.enquiry=null;s.live=null;s.rendered='';s.reading=false;s.readAgain=false;s.sending=false;s.refreshFailed=false;s.restoreFailed=false;s.readDenied=false;
   if(accountChanged){watch?.close();watch=null;s.supportConnected=false;s.owner='guest';s.user=null;s.role=null;s.canInbox=false;s.initialized=false;s.identityError=false;s.setup=false;s.healthAt=0;clearHealth()}
   persist();
   $('#chat-start-form').reset();$('#chat-reply-form').reset();$('#chat-messages').replaceChildren();$('#chat-typing').hidden=true;$('#chat-unread').hidden=true;win.clearTimeout(typingTimer);
@@ -140,6 +140,43 @@ export function createChatWidget({client=db,doc=document,profileFor=ensureProfil
    const target=s.role==='staff'?'#chat-staff-link':s.conversation&&!s.readDenied?'#chat-reply':s.record?.id?'#chat-refresh':'#chat-first-message';$(target).focus();
   }else{room?.stopTyping();$('#chat-launcher').focus()}
  }
+ /** Opens the conversation with its first message. Trying again after a lost answer does not send that message twice. */
+ async function start({name,email,message,service}){
+  const generation=s.generation;
+  if(s.user)await deadline(()=>profileFor(s.user));if(generation!==s.generation)return null;
+  if(!s.record){s.record={owner:s.owner,token:token(),id:null,firstMessageId:win.crypto.randomUUID()};persist()}
+  const result=unwrap(await request('gary_open_chat',{p_token:s.record.token,p_name:name,p_email:email,p_message:message,p_client_message_id:s.record.firstMessageId,p_service:service||null}));
+  if(generation!==s.generation)return null;
+  if(!result?.conversation?.id||!Array.isArray(result.messages))throw new Error('Missing message receipt');
+  const first=result.messages.find(item=>item.client_message_id===s.record.firstMessageId);
+  s.conversation=result.conversation;s.record.id=result.conversation.id;s.messages=result.messages;s.more=!!result.has_more;persist();
+  return first?first.body===message:result.messages.some(item=>item.sender_type!=='staff'&&item.body===message);
+ }
+ /** Sends the contact form through this chat, so it reaches the staff inbox. Answers 'sent', or why it was not sent. */
+ async function enquire({name,email,message,service}){
+  if(s.sending||s.setup)return 'failed';
+  let generation=s.generation,continued=false;s.sending=true;renderAvailability();
+  try{
+   await initialize();if(generation!==s.generation||!s.initialized)return 'failed';
+   if(s.role==='staff')return 'staff';
+   if(s.readDenied){reset();generation=s.generation;s.sending=true}
+   const opening=!s.record?.id,delivered=opening&&await start({name,email,message,service});
+   if(delivered===null)return 'failed';
+   if(!delivered){
+    continued=true;if(s.enquiry?.body!==message)s.enquiry={id:win.crypto.randomUUID(),body:message};
+    const sent=unwrap(await request('gary_send_chat_message',{p_conversation_id:s.record.id,p_body:message,p_client_message_id:s.enquiry.id,p_token:s.record.token}));
+    if(!sent?.id)throw new Error('Missing message receipt');if(generation!==s.generation)return 'sent';
+    s.messages=mergeMessages(s.messages,[{id:sent.id,client_message_id:s.enquiry.id,sender_type:s.user?'customer':'visitor',body:message,created_at:new Date().toISOString()}]);s.enquiry=null;
+   }
+   const draft=$('#chat-first-message').value.trim();$('#chat-start-form').reset();if(draft)$('#chat-reply').value||=draft;
+   notice('messageSent');if(!room)connectRoom();void read({scroll:true});return 'sent';
+  }catch(error){
+   // The earlier conversation is no longer available, for example because staff deleted it. Start a new one instead.
+   if(continued&&error?.code==='42501'&&generation===s.generation){reset();return enquire({name,email,message,service})}
+   s.setup||=isChatSetupError(error);return error?.code==='P0001'?'limited':error?.code==='22023'?'details':'failed'}
+  finally{if(generation===s.generation){s.sending=false;render({scroll:true})}}
+ }
+ doc.addEventListener('gary:enquiry',event=>{event.detail.answer=enquire(event.detail)});
  $('#chat-launcher').addEventListener('click',()=>setOpen(!opened()));$('#chat-close').addEventListener('click',()=>setOpen(false));
  $('#site-chat').addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();setOpen(false)}});
  $('#chat-start-form').addEventListener('submit',async event=>{
@@ -148,18 +185,9 @@ export function createChatWidget({client=db,doc=document,profileFor=ensureProfil
   const generation=s.generation;s.sending=true;renderAvailability();$('#chat-start').setAttribute('aria-busy','true');notice('');
   try{
    await initialize();if(generation!==s.generation||!s.initialized||s.role==='staff'||s.record?.id)return;
-   if(s.user)await deadline(()=>profileFor(s.user));if(generation!==s.generation)return;
-   const name=$('#chat-name').value.trim()||t('visitor'),email=$('#chat-email').value.trim();
-   if(name.length<2){notice('detailsError',true);return}
-   if(!s.record){s.record={owner:s.owner,token:token(),id:null,firstMessageId:win.crypto.randomUUID()};persist()}
-   const result=unwrap(await request('gary_open_chat',{p_token:s.record.token,p_name:name,p_email:email,p_message:message,p_client_message_id:s.record.firstMessageId,p_service:$('#chat-service').value||null}));
-   if(generation!==s.generation)return;
-   if(!result?.conversation?.id||!Array.isArray(result.messages))throw new Error('Missing message receipt');
-   const first=result.messages.find(item=>item.client_message_id===s.record.firstMessageId);
-   const delivered=first?first.body===message:result.messages.some(item=>item.sender_type!=='staff'&&item.body===message);
-   const draft=$('#chat-first-message').value;
-   s.conversation=result.conversation;s.record.id=result.conversation.id;s.messages=result.messages;s.more=!!result.has_more;persist();
-   form.reset();if(!delivered||draft.trim()!==message)$('#chat-reply').value=draft;
+   const name=$('#chat-name').value.trim()||t('visitor');if(name.length<2){notice('detailsError',true);return}
+   const delivered=await start({name,email:$('#chat-email').value.trim(),message,service:$('#chat-service').value});if(delivered===null)return;
+   const draft=$('#chat-first-message').value;form.reset();if(!delivered||draft.trim()!==message)$('#chat-reply').value=draft;
    notice(delivered?'messageSent':'previousMessage');render({scroll:true});connectRoom();void read({scroll:true});if(opened())$('#chat-reply').focus();
   }catch(error){if(generation===s.generation){if(isChatSetupError(error)){s.setup=true;notice('setupRequired',true)}else notice(error?.code==='P0001'?'rateLimited':error?.code==='22023'?'detailsError':'startError',true)}}
   finally{if(generation===s.generation){s.sending=false;$('#chat-start').removeAttribute('aria-busy');render()}}

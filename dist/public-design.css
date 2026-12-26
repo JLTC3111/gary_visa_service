@@ -3,6 +3,7 @@ html { --visa-bg:#fff; --visa-soft:#f0f6ff; --visa-surface:#fff; --visa-raised:#
 html[data-visa-theme=dark] { --visa-bg:#081322; --visa-soft:#0d1e33; --visa-surface:#11263e; --visa-raised:#18344e; --visa-text:#f4f2eb; --visa-muted:#b1c2d6; --visa-accent:#8bdcf5; --visa-line:#314b64; --visa-control-border:#7891ab; --visa-focus:#8bdcf5; --visa-shadow:0 16px 48px #0003; --visa-platform-home:#b0d0a9; --visa-platform-jobs:#b7d9f5; --visa-platform-visa:#e5c4a2; }
 .visa-public { --ink:var(--visa-text); --navy:var(--visa-text); --teal:var(--visa-accent); --muted:var(--visa-muted); --paper:var(--visa-soft); --cream:var(--visa-soft); --line:var(--visa-line); --control-surface:var(--visa-surface); --control-border:var(--visa-control-border); --control-border-hover:var(--visa-accent); --control-focus:var(--visa-focus); background:var(--visa-bg);color:var(--visa-text);font-synthesis:none; }
 .visa-public p { color:var(--visa-muted); }
+.visa-public .skip-link { background:var(--visa-text);color:var(--visa-bg); }
 .visa-public .container { width:100%;max-width:1440px;padding-inline:clamp(24px,5vw,80px); }
 .visa-public :is(button,input,select,textarea) { font:inherit; }
 .visa-public :focus-visible { outline:3px solid var(--visa-focus);outline-offset:4px; }
@@ -188,7 +189,7 @@ html[data-visa-theme="dark"] { --visa-step-bg:#183247; --visa-step-text:#8dd6ec;
 .visa-public .service-filters { gap:10px;margin-top:32px;flex-wrap:wrap; }
 .visa-public .filter { border:1px solid var(--visa-control-border);color:var(--visa-muted);background:var(--visa-surface);font-size:.875rem;padding:11px 16px;border-radius:30px;min-height:44px;transition:border-color .2s; }
 .visa-public .filter:hover { background:var(--visa-soft);color:var(--visa-text); }
-.visa-public .filter.active { background:var(--visa-accent);border-color:var(--visa-accent);color:var(--visa-bg); }
+.visa-public .filter.active,.visa-public .filter.active:hover { background:var(--visa-accent);border-color:var(--visa-accent);color:var(--visa-bg); }
 .visa-public .services-grid,.visa-public .services-grid:has(.service-card[hidden]) {
   grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(1rem,2vw,1.75rem);margin-top:1.5rem;
 }
@@ -216,11 +217,6 @@ html[data-visa-theme="dark"] { --visa-step-bg:#183247; --visa-step-text:#8dd6ec;
 .visa-public .services-more .text-link:is(:hover,:focus-visible) { color:var(--visa-accent);text-decoration:underline;text-underline-offset:.2em; }
 .visa-public .services-more .icon { transition:transform .15s; }
 .visa-public .services-more [aria-expanded="true"] .icon { transform:rotate(45deg); }
-.visa-public .service-finder { background:var(--visa-soft);border:1px solid var(--visa-line);border-radius:1rem;padding:clamp(1.25rem,3vw,2rem);margin-top:1.5rem; }
-.visa-public .finder-copy h3 { font-size:21px; }
-.visa-public .finder-copy p { font-size:14px;color:var(--visa-muted); }
-.visa-public .finder-symbol { color:var(--visa-accent); }
-.visa-public .finder-result p,.visa-public .finder-result strong { color:var(--visa-text);font-size:15px; }
 .visa-public .button { border-radius:6px;background:var(--visa-accent);color:var(--visa-bg);border:1px solid var(--visa-accent);font-size:14px;min-height:48px;padding:13px 20px;font-weight:600; }
 /* Keep the label and its surface in sync when the theme changes. */
 .visa-public #main .button { transition:box-shadow .16s,border-color .16s; }
@@ -251,11 +247,13 @@ html[data-visa-theme="dark"] .visa-public .button.chrome-button:is(:hover, :focu
 .visa-public .step-top>span { color:var(--visa-accent);font-size:24px; }
 .visa-public .process-grid h3 { font-size:20px;line-height:1.4; }
 .visa-public .process-grid p { font-size:14px;line-height:1.8;color:var(--visa-muted); }
-.visa-public .step-label { font-size:10px;letter-spacing:.1em;color:var(--visa-accent); }
+.visa-public .step-label { font-size:11px;letter-spacing:.1em;color:var(--visa-accent); }
 .visa-public .about-section { padding-block:clamp(3.5rem,7vw,7rem);background:var(--visa-bg);color:var(--visa-text); }
 .visa-public .about-grid { gap:70px; }
 .visa-public .about-visual { border-radius:12px;overflow:hidden; }
-.visa-public .about-visual:after,.visa-public .about-image-label { display:none; }
+.visa-public .about-image-label { display:none; }
+.visa-public .about-visual:after { background:linear-gradient(transparent 60%,#081322b3); }
+.visa-public .about-image-caption { font-size:13px; }
 .visa-public .about-copy :is(.eyebrow,h2 em) { color:var(--visa-accent); }
 .visa-public .about-copy h2 { color:var(--visa-text); }
 .visa-public .about-intro,.visa-public .reason p { color:var(--visa-muted);font-size:15px;line-height:1.8; }
@@ -309,6 +307,7 @@ html[data-visa-theme="dark"] .visa-public .button.chrome-button:is(:hover, :focu
 .visa-public .site-chat-message.team { background:var(--visa-raised); }
 .visa-public .site-chat-message :is(p,small) { color:var(--visa-text); }
 .visa-public .chat-welcome-mark { background:var(--visa-soft);color:var(--visa-accent); }
+.visa-public .chat-live-availability { color:var(--visa-muted); }
 .visa-public .site-chat-close:hover { background:var(--visa-raised); }
 .visa-public .floating-chat { background:var(--visa-accent);color:var(--visa-bg);border-color:var(--visa-accent);box-shadow:var(--visa-shadow); }
 @media(min-width:1600px) { .visa-public .cinematic-content { padding-bottom:130px; } }
@@ -351,7 +350,7 @@ html[data-visa-theme="dark"] .visa-public .button.chrome-button:is(:hover, :focu
  .visa-public .section-heading { display:block; }
  .visa-public .section-intro { margin-top:1rem; }.visa-public .service-filters { gap:.5rem;margin-top:1.25rem; }.visa-public .filter { padding-inline:.8rem; }
  .visa-public .services-grid,.visa-public .services-grid:has(.service-card[hidden]) { grid-template-columns:minmax(0,1fr); }
- .visa-public .finder-form { flex-direction:column;align-items:stretch;gap:12px; }.visa-public .finder-form select { width:100%; }
+
  .visa-public .process-grid { grid-template-columns:1fr 1fr;gap:26px 22px; }.visa-public .process-grid h3 { font-size:18px; }
  .visa-public .about-grid,.visa-public .contact-grid { grid-template-columns:1fr;gap:35px; }.visa-public .about-visual { max-height:370px; }.visa-public .about-copy { padding:0; }
  .visa-public .faq-grid { grid-template-columns:1fr;gap:20px; }.visa-public .faq-list summary { font-size:17px; }.visa-public .enquiry-panel { padding:24px; }
@@ -380,3 +379,18 @@ body.visa-public :is(input,select,textarea):focus {background-color:var(--visa-s
 .visa-public .cinematic-hero:has(.hyperspeed-host:is([data-effects-state=active],[data-effects-state=paused])) .cinematic-static {background-image:none;}
 @media(max-width:760px){.visa-public .header [data-gary-apps=header] {display:contents;}.visa-public .header .gary-apps-menu--header {display:block;}.visa-public .header [data-gary-apps=header] summary {width:44px;min-width:44px;min-height:44px;padding:8px;}.visa-public .header [data-gary-apps=header] .gary-apps-menu-panel {position:fixed;top:80px;left:16px;right:16px;width:auto;max-height:calc(100dvh - 96px);}}
 @media(max-width:19.5rem){.visa-public .mobile-nav-links {grid-template-columns:1fr;}}
+
+/* Small links reach a comfortable tap size. The margin takes the padding back, so nothing moves. */
+.visa-public .footer-links>:is(a,button) { padding-block:5px;margin-block:-5px; }
+.visa-public :is(.footer-company>a,.back-top) { padding-block:8px;margin-block:-8px; }
+.visa-public .contact-address { padding-block:10px;margin-block:19px -10px; }
+.visa-public #enquiry-sent { margin-top:25px; }
+/* Three ways to pass the message on: copying gets its own row, the two apps share one or stack on phones. */
+.visa-public #enquiry-unsent .review-actions { flex-wrap:wrap; }
+.visa-public #enquiry-unsent .review-actions .button { white-space:nowrap; }
+.visa-public #copy-enquiry { flex-basis:100%; }
+@media(max-width:649px) {
+ .visa-public .footer-links { gap:0; }
+ .visa-public .footer-links>:is(a,button) { padding-block:8px;margin-block:0; }
+ .visa-public .contact-address { margin-top:15px; }
+}

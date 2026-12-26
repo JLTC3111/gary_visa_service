@@ -130,9 +130,9 @@ test('every staff route and expanded/collapsed/mobile navigation share theme wit
  }
 });
 
-test('customer appearance and access remain separate from the staff presentation; blocked storage is safe',async()=>{
+test('customers follow the chosen theme without the staff presentation or access; blocked storage is safe',async()=>{
  const h=harness({theme:'dark',role:'customer',width:390});try{
-  assert.equal(h.d.documentElement.dataset.visaPortal,'customer');assert.equal(h.d.querySelector('.portal-appearance').hidden,true);assert.equal(h.d.documentElement.style.colorScheme,'light');
+  assert.equal(h.d.documentElement.dataset.visaPortal,'customer');assert.equal(h.d.querySelector('.portal-appearance').hidden,true);assert.equal(h.d.documentElement.style.colorScheme,'dark');
   assert.equal(h.d.querySelector('.portal-home-label').textContent,'Back to website');
   assert.ok(h.d.getElementById('portal-language').closest('.portal-header-right > [data-squish-key]'));
   h.d.body.dataset.role='staff';await settle();assert.equal(h.d.documentElement.dataset.visaPortal,'staff');assert.equal(h.d.documentElement.style.colorScheme,'dark');assert.equal(h.d.body.dataset.role,'staff','theme never assigns a role');
@@ -151,7 +151,9 @@ test('a signed-in customer profile can use Light, Dark and Auto while keeping it
   change(h,'light');assert.equal(h.d.documentElement.style.colorScheme,'light');
   change(h,'automatic');assert.equal(h.d.getElementById('portal-theme').value,'automatic');
   assert.equal(h.d.getElementById('profile-avatar-file'),input);
+  change(h,'dark');
   h.d.body.dataset.visaView='applications';await settle();
+  assert.equal(h.d.documentElement.style.colorScheme,'dark','the choice applies to every customer page');
   assert.equal(h.d.documentElement.hasAttribute('data-visa-profile'),false);
   assert.equal(h.d.querySelector('.portal-appearance').hidden,true);
  }finally{h.close()}
@@ -169,6 +171,22 @@ test('semantic palette gives AA text/status contrast and visible form borders ac
   const source=await readFile(new URL('../dist/'+name,import.meta.url),'utf8');assert.match(source,/var\(--vp-/);assert.doesNotMatch(source,/data-visa-theme=dark/,'components consume tokens instead of deciding themes');
  }
  const sidebar=await readFile(new URL('../dist/staff-sidebar.css',import.meta.url),'utf8');assert.match(sidebar,/--visa-nav-bg:var\(--vp-surface/);assert.doesNotMatch(sidebar,/prefers-color-scheme/);assert.match(css,/scrollbar-color:var\(--vp-scrollbar/);assert.match(css,/\.gary-apps-menu/);assert.match(css,/dialog::backdrop/);
+});
+
+test('the dark palette covers customers, and the light portal keeps every colour defined and its small text readable',async()=>{
+ assert.match(css,/^html\[data-visa-portal\]\[data-visa-theme=dark\]\{/m);
+ const portal=await readFile(new URL('../dist/portal.css',import.meta.url),'utf8');
+ const muted=portal.match(/\.portal-body\{--muted:var\(--vp-muted,(#[\da-f]{6})\)/i)[1];
+ for(const ground of ['#ffffff','#f5f7f5','#f0f5e9'])assert.ok(contrast(muted,ground)>=4.5,ground);
+ for(const name of ['portal.css','workspace-tools.css','chat.css','controls.css']){
+  const source=(await readFile(new URL('../dist/'+name,import.meta.url),'utf8')).replace(/\/\*[\s\S]*?\*\//g,'');
+  assert.deepEqual(source.match(/var\(--vp-[\w-]+\)/g)??[],[],`${name}: shared colours need a light value`);
+  for(const [,selector,rule] of source.matchAll(/([^{};]+)\{([^{}]*)\}/g)){
+   // Icons, disabled controls, the typing dots and the logo dot are not reading text.
+   if(/\.icon$|disabled|:before$|site-chat-brand>span$/.test(selector.trim()))continue;
+   for(const [,color] of rule.matchAll(/(?<![\w-])color:\s*var\(--vp-muted,\s*(#[\da-f]{6})\)/gi))assert.ok(contrast(color,'#ffffff')>=4.5,`${name} ${selector.trim()} ${color}`);
+  }
+ }
 });
 
 test('hold to publish keeps a readable label and a distinct progress fill in both themes',async()=>{

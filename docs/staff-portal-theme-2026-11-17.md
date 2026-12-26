@@ -1,5 +1,7 @@
 # Gary Visa staff appearance — 17 November 2026
 
+> **Update, 25 December 2026:** the dark palette now covers customers as well, on every portal page. They still choose Light, Dark or Auto on My profile. Before this, only My profile turned dark. The staff header layout and access rules are unchanged, and customers' light pages keep their layout.
+
 ## Root causes
 
 The public website had a complete `gary-visa-theme` Light/Dark/System preference in `appearance-init.js`, including storage, system media-query updates and cross-tab updates. The authenticated portal did not load it, did not provide a theme selector and did not load the public presentation stylesheet. Public appearance therefore never reached staff content.
