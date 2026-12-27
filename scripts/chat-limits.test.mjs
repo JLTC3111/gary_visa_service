@@ -7,6 +7,7 @@ import {PGlite} from '@electric-sql/pglite';
 const folder=new URL('../supabase/migrations/',import.meta.url);
 const limits='20261225123000_visa_visitor_chat_limit.sql';
 const lastChatUpdate='20261124115915_visa_crm_relationships.sql';
+const emailRule='20261228012500_visa_visitor_chat_email.sql';
 
 test('visitors who are not signed in can start only so many chats',async t=>{
  const db=new PGlite(),customer=randomUUID();
@@ -75,5 +76,19 @@ test('visitors who are not signed in can start only so many chats',async t=>{
    'select * from gary_private.visitor_chat_key','select gary_private.limit_visitor_chats()',"select gary_private.count_visitor_chat('all')"]){
    await as(role,role==='authenticated'?customer:'');await assert.rejects(q(sql),error=>error.code==='42501',role+': '+sql);
   }
+ });
+
+ await t.test('the email update refuses a new visitor chat without an address, and keeps the limits',async()=>{
+  await fresh();await from('203.0.113.7');
+  const token=randomBytes(32).toString('hex'),message=randomUUID(),earlier=await open('',token,message);
+  await as();await db.exec(await readFile(new URL(emailRule,folder),'utf8'));
+  const before=await saved();
+  await assert.rejects(open(''),error=>error.code==='22023');
+  assert.deepEqual(await saved(),before,'a refused chat leaves no conversation or contact');
+  assert.equal((await open('',token,message)).conversation.id,earlier.conversation.id,'an earlier chat can still be reopened');
+  await q('select public.gary_send_chat_message($1,$2,$3,$4)',[earlier.conversation.id,'One more question',randomUUID(),token]);
+  for(const name of ['one','two','three','four'])await open(name+'@example.test');
+  await refused('five@example.test');
+  await as('authenticated',customer);assert.ok((await open('')).conversation.id,'the account already has an address');
  });
 });

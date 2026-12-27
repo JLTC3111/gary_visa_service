@@ -21,7 +21,7 @@ let selectedService=null;
 let heroServiceEntries=null,selectedHeroEntry=null;
 let currentFilter='all';
 let messageText='';
-let enquiryResult='',replyDrafts={};
+let enquiryResult='';
 const t=(key)=>cmsCopy[language]?.[key]??(language==='vi'?(vi[key]??ui.vi[key]??ui.en[key]??english[key]??key):(ui.en[key]??english[key]??key));
 
 export function setLanguage(next){
@@ -107,19 +107,16 @@ document.addEventListener('click',event=>{const close=event.target.closest('[dat
 function renderService(key){$('#cms-service-details')?.remove();const service=services[key];if(!service)return;$('#service-dialog-title').textContent=t(service.title);$('#service-dialog-intro').textContent=t(service.intro);$('#dialog-service-symbol').setAttribute('href',`#i-${service.icon}`);$('#service-dialog-includes').replaceChildren(...service.includes[language].map(item=>{const li=document.createElement('li');li.textContent=item;return li}))}
 $('#service-enquire').addEventListener('click',()=>{const service=selectedHeroEntry?.data?.service_type||selectedService;closeDialog($('#service-dialog'));$('#enquiry-service').value=['visa','work','residence','documents'].includes(service)?service:'unsure';selectedHeroEntry=null;selectedService=null;$('#contact').scrollIntoView({behavior:globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});$('#enquiry-name').focus({preventScroll:true})});
 
-// The contact field asks for what the chosen way to reply needs. The other value is kept in case the visitor changes their mind.
+// The email address is always needed. A phone number is needed as well, unless the visitor wants the reply by email.
 function renderReplyChoice(){
-  const input=$('#enquiry-contact'),label=$('[for=enquiry-contact]'),kind=$('#enquiry-reply').value==='email'?'email':'tel';
-  if(input.type!==kind){replyDrafts[input.type]=input.value;input.type=kind;input.value=replyDrafts[kind]??''}
-  input.autocomplete=kind;input.placeholder=kind==='email'?'name@example.com':'+84 912 345 678';
-  input.pattern=kind==='email'?'[^\\s@]+@[^\\s@]+\\.[^\\s@]+':'\\+?[0-9 \\(\\)\\.\\-]{8,20}';
-  input.title=t(kind==='email'?'replyEmailHint':'replyPhoneHint');
-  label.dataset.i18n=kind==='email'?'replyEmail':'replyPhone';label.textContent=t(label.dataset.i18n);
+  const phone=$('#enquiry-phone');
+  $('#enquiry-phone-field').hidden=phone.disabled=$('#enquiry-reply').value==='email';
+  $('#enquiry-contact').title=t('replyEmailHint');phone.title=t('replyPhoneHint');
 }
 $('#enquiry-reply').addEventListener('change',renderReplyChoice);
 function enquiry(){
   const form=new FormData($('#enquiry-form')),value=name=>String(form.get(name)??'').trim(),service=value('service');
-  return {name:value('name'),contact:value('contact'),reply:$('#enquiry-reply').selectedOptions[0].textContent,email:value('reply')==='email'?value('contact'):'',service:services[service]?service:'',title:services[service]?t(services[service].title):t('unsure'),timing:$('#enquiry-timing').selectedOptions[0].textContent,details:value('message')};
+  return {name:value('name'),email:value('contact'),phone:value('phone'),reply:$('#enquiry-reply').selectedOptions[0].textContent,service:services[service]?service:'',title:services[service]?t(services[service].title):t('unsure'),timing:$('#enquiry-timing').selectedOptions[0].textContent,details:value('message')};
 }
 function renderEnquiry(){
   const sent=enquiryResult==='sent',part=sent?'sent':'unsent';
@@ -127,8 +124,8 @@ function renderEnquiry(){
   $('#enquiry-dialog-intro').textContent=t(sent?'sentIntro':enquiryResult+'Intro');
   $('#enquiry-sent').hidden=!sent;$('#enquiry-unsent').hidden=sent;$('#copy-status').textContent='';
   if(sent)return;
-  const {name,contact,reply,title,timing,details}=enquiry();
-  messageText=[t('enquiryGreeting'),'',`${t('enquiryName')} ${name}.`,`${t('enquiryReply')} ${reply}: ${contact}`,`${t('enquiryService')}: ${title}.`,`${t('enquiryTiming')}: ${timing}.`,...(details?['',details]:[]),'',t('enquiryThanks')].join('\n');
+  const {name,email,phone,reply,title,timing,details}=enquiry();
+  messageText=[t('enquiryGreeting'),'',`${t('enquiryName')} ${name}.`,`${t('enquiryReply')} ${reply}: ${phone||email}`,...(phone?[`${t('replyByEmail')}: ${email}`]:[]),`${t('enquiryService')}: ${title}.`,`${t('enquiryTiming')}: ${timing}.`,...(details?['',details]:[]),'',t('enquiryThanks')].join('\n');
   $('#enquiry-preview').textContent=messageText;$('#enquiry-whatsapp').href='https://wa.me/84363327342?text='+encodeURIComponent(messageText);
 }
 // The message goes to the staff inbox through the live chat on this page. If that is not possible, the visitor can still copy it.
@@ -140,7 +137,7 @@ $('#enquiry-form').addEventListener('submit',async event=>{
   const {name,email,service}=enquiry(),detail={name,email,service,message:messageText};
   try{document.dispatchEvent(new CustomEvent('gary:enquiry',{detail}));enquiryResult=await detail.answer||'failed'}catch{enquiryResult='failed'}
   button.disabled=false;button.removeAttribute('aria-busy');say('sendEnquiry');
-  if(enquiryResult==='sent'){form.reset();replyDrafts={};renderReplyChoice()}
+  if(enquiryResult==='sent'){form.reset();renderReplyChoice()}
   renderEnquiry();showDialog($('#enquiry-dialog'));
 });
 $('#enquiry-open-chat').addEventListener('click',()=>{closeDialog($('#enquiry-dialog'));if($('#site-chat').hidden)$('#chat-launcher').click()});

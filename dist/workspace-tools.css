@@ -486,5 +486,70 @@ dialog.staff-access-drawer:not([open]) { pointer-events: none; }
 .staff-no-access p{margin:4px 0 0}
 .case-assignee-field{margin-top:12px}
 
+/* A contact record starts with the latest website message. */
+.crm-detail-grid>.crm-website-chats{grid-column:1/-1}
+.related-chat{display:grid;gap:4px}
+.related-chat small{font-size:12px;color:var(--vp-muted,#526978)}
+.related-chat>span{color:var(--ink)}
+
 /* iPhones zoom the page in when a field has smaller text. */
 @media(max-width:649px){.chat-queue-filters input,.chat-queue-filters select,.chat-thread-tools select{font-size:16px}}
+
+/* Staff inbox: who is waiting, which conversations to show, and a list and conversation that scroll on their own. */
+.inbox-views{display:flex;flex-wrap:wrap;gap:6px}
+.inbox-view{min-height:36px;padding:6px 12px;border:1px solid var(--vp-line,#c5d5dc);border-radius:999px;background:var(--vp-surface,#fff);color:var(--ink);font-size:13px;font-weight:500;line-height:1.4}
+.inbox-view:hover{background:var(--vp-hover,#e6eff2)}
+.inbox-view[aria-pressed=true]{border-color:var(--vp-button,#173954);background:var(--vp-button,#173954);color:var(--vp-on-brand,#fff)}
+.inbox-view>span{margin-left:3px;font-weight:700}
+.inbox-preview b{font-weight:600;color:var(--ink)}
+.inbox-preview .inbox-draft{color:var(--vp-danger,#82281f)}
+.inbox-row-meta{align-items:center}
+.inbox-wait{padding:1px 8px;border-radius:999px;background:var(--vp-neutral-soft,#eef2f3);color:var(--ink);font-weight:600}
+.inbox-wait[data-level=slow]{background:var(--vp-warning-soft,#fff4db);color:var(--vp-warning,#755417)}
+.inbox-wait[data-level=late]{background:var(--vp-danger-soft,#fbe9e6);color:var(--vp-danger,#82281f)}
+.inbox-empty>.pagination-button{margin-top:16px}
+.inbox-back{display:none}
+.chat-thread-tools{flex-wrap:wrap}
+.chat-thread-tools>div{flex:1 1 170px}
+.chat-thread-header a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.message-day{display:flex;align-items:center;gap:12px;margin:0;font-size:12px;color:var(--vp-muted,#526978)}
+.message-day:before,.message-day:after{content:"";flex:1;height:1px;background:var(--line)}
+.inbox-messages .message[data-joined]{margin-top:-8px}
+.inbox-messages .message a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+/* Lies over the end of the messages, so showing it moves nothing. */
+.inbox-latest{position:relative;z-index:1;display:block;height:40px;margin:-48px auto 8px;padding:0 16px;border:0;border-radius:999px;background:var(--vp-button,#173954);color:var(--vp-on-brand,#fff);font-size:13px;font-weight:600;box-shadow:0 4px 14px var(--vp-shadow-color,#17395433)}
+.inbox-away{margin:0;padding:12px 22px;border-top:1px solid var(--line);background:var(--vp-warning-soft,#fff7e6);color:var(--ink);font-size:13px;line-height:1.5}
+.inbox-away a{color:inherit;font-weight:600;text-decoration:underline;overflow-wrap:anywhere}
+.inbox-quick{width:100%;font-size:13px}
+.inbox-quick>summary{width:fit-content;padding:4px 0;font-weight:600;color:var(--vp-accent,#22645e);cursor:pointer}
+.inbox-quick>summary:focus-visible{outline:3px solid var(--vp-focus,#1979a8);outline-offset:3px}
+.inbox-quick>div{display:grid;gap:14px;max-height:260px;margin-top:8px;padding:14px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:6px}
+.inbox-quick>div>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.inbox-quick strong{grid-column:1/-1;font-weight:600}
+.inbox-quick-reply{min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--vp-surface,#fff);color:var(--ink);line-height:1.5;text-align:left}
+.inbox-quick-reply:hover{background:var(--vp-hover,#e6eff2)}
+.inbox-quick-reply>span{display:block;font-size:12px;color:var(--vp-muted,#526978)}
+.inbox-reply-actions{display:flex;align-items:center;gap:16px;width:100%}
+.chat-thread .inbox-reply-actions .workspace-hint{flex:1;width:auto}
+.inbox-reply-actions>.button{flex-shrink:0;margin-left:auto}
+@media(min-width:650px){
+ .chat-inbox{min-height:max(660px,calc(100dvh - 250px))}
+ .chat-queue #inbox-list{flex:1 1 240px;min-height:0;max-height:none}
+ .chat-thread,#inbox-conversation{display:flex;flex-direction:column}
+ #inbox-conversation,.inbox-placeholder{flex:1 1 auto;min-width:0}
+ .inbox-messages{flex:1 1 310px;height:auto;min-height:310px}
+}
+/* The script sets data-pane. A phone then shows one of the two at a time. */
+@media(max-width:649px){
+ .chat-inbox[data-pane=list] .chat-thread,.chat-inbox[data-pane=conversation] .chat-queue{display:none}
+ .chat-inbox[data-pane] .chat-queue{border-bottom:0}
+ .chat-inbox[data-pane] #inbox-list{flex:none;max-height:none}
+ .inbox-view{min-height:44px;padding-inline:14px}
+ .inbox-back{display:block;margin-left:20px}
+ .chat-thread-tools>div{flex-basis:100%}
+ .chat-thread-tools>.pagination-button{flex:1}
+ .inbox-away{padding-inline:20px}
+ .inbox-quick>summary{padding:11px 0}
+ .inbox-reply-actions{flex-wrap:wrap}
+ .chat-thread .inbox-reply-actions .workspace-hint{flex-basis:100%}
+}

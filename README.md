@@ -55,19 +55,27 @@ Run `npm run check:backend` to check API availability and whether the portal/CRM
 - Track new lead → contacted → qualified → customer stages, or archive a record without deleting its history.
 - Assign staff, schedule follow-ups, filter due tasks and see active-contact summaries.
 - Read private relationship notes, a contact activity history and related applications/conversations.
+- A contact record starts with that person's latest website message and a button that opens the chat.
 - Reply in the website chat inbox, assign conversations, mark them resolved or reopen them. A visitor reply reopens a resolved thread. Unread indicators reflect whether the team has read the latest visitor message.
+- The inbox list shows how long an open conversation has waited for the team (yellow from one hour, red from one day), who owns it, and **Team** or **Draft** before the last message. **Unread**, **Waiting** and **Mine** narrow the list, and Waiting starts with the longest wait. Search covers names, email addresses and the latest message, and ignores Vietnamese accents.
 
 ## Live staff chat
 
-Visitors type their first message immediately in the website or customer-portal widget. Name, email and service are optional, inside a collapsed details panel. Empty emails stay empty in CRM. Press Enter to send or Shift+Enter for a new line. A guest creates a separate CRM lead; an unverified email never merges into a registered account. Signed-in chats link to the matching profile.
+Visitors write their first message in the website or customer-portal widget and leave their name and an email address. Choosing a service is optional. The website contact form also asks everyone for an email address, and for a phone number when the visitor wants a reply by WhatsApp, Zalo or phone. Older chats can have no email address and the name “Visitor”. Press Enter to send or Shift+Enter for a new line. A guest creates a separate CRM lead; an unverified email never merges into a registered account. Signed-in chats link to the matching profile.
 
 Staff open `/portal.html?area=staff&view=inbox` and choose **Go online**. This records their actual availability while the inbox is open and connected. Staff can switch to another browser window without going away. Leaving the inbox view, closing it or signing out pauses availability. Heartbeats expire after 45 seconds if the browser disappears. Visitors see online/away/reconnecting status, typing indicators and seen receipts. Staff see visitor typing and connection state too. Typing automatically expires after six seconds.
+
+A reply in the chat reaches visitors only if they come back to the same browser tab. When the visitor is away, the conversation says so and links to their email address. **Ready-made replies** fill the reply box in English or Vietnamese and are never sent by themselves; change their texts in `dist/inbox-copy.js`. On a phone the inbox shows either the list or the conversation.
+
+The inbox loads the newest 100 conversations of the chosen status and filters them in the browser. When there are more, the server does the search, which then does not ignore accents.
 
 If the live connection is still starting, **Go online** queues the request until the channel connects. A failed connection shows **Retry connection** and expandable **Connection details**, with tokens redacted. Retrying replaces the failed channel without clearing drafts. The inbox advertises online only after the channel connects and the availability API succeeds. After a local code update, hard-refresh an already-open tab with Cmd+Shift+R. A read-only WebSocket probe confirmed this project's public support channel accepts joins. The owner has also confirmed live staff chat works on the local site.
 
 Messages persist in Supabase and deliver through WebSocket invalidations. Database triggers broadcast **empty objects only**, on `gary-chat:<conversation UUID>` and `gary-support:v2`. Those notifications contain no messages, names, emails or guest tokens. Clients ignore notification payloads and fetch authoritative data using the existing Auth/capability-checked RPCs. Knowing a topic, or publishing a forged notification, cannot grant access or inject a message. Anonymous Auth sign-ins, secret keys and external chat providers are not required. Message recovery polls only while a socket is reconnecting, and a successful reconnect immediately catches up from stored history.
 
 Guest access uses a browser-generated 256-bit token whose SHA-256 hash stays in a private table. The browser stores the token only in this tab's `sessionStorage`, never a URL. Authenticated threads also require the matching logged-in account. Clearing a chat removes local access; changing accounts clears the previous account's cached transcript. Send retries reuse UUIDs so an interrupted request cannot duplicate messages.
+
+The database refuses a new visitor chat without an email address after `supabase/migrations/20261228012500_visa_visitor_chat_email.sql` is applied. Apply it only when the matching website version has been live for more than 4 hours, because browsers can keep the older scripts that long.
 
 Visitors who are not signed in can start 5 chats an hour from one connection, and 30 an hour altogether. Existing chats and signed-in customers are not affected. To change the numbers, add a migration that replaces `gary_private.limit_visitor_chats`. Addresses are kept only as keyed fingerprints, until the first new chat after their hour ends.
 
@@ -104,6 +112,7 @@ Keep the local snapshot for outage resilience. Routine shared content/design cha
 
 - `dist/`: deployable, static website and portal. The marketing content works without the backend; login, CRM and chat require Supabase.
 - `dist/crm.js`, `dist/inbox.js`: staff contact management and chat workflows.
+- `dist/inbox-data.js`, `dist/inbox-copy.js`: waiting times, filters, search and links of the staff inbox, and its newer texts and ready-made replies.
 - `dist/chat-widget.js`: reusable bilingual visitor/customer chat.
 - `dist/live-chat.js`: WebSocket notifications, reconnect catch-up and conversation activity.
 - `supabase/install-live-chat.sql`: generated, repeatable installer/repair query.

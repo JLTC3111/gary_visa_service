@@ -1,4 +1,5 @@
 import {workspaceUI} from './workspace-ui.js';
+import {visitorName} from './visitor-name.js';
 import {clearCounterValues,setCounterValues} from './action-toast.js';
 
 const statIds=['all','leads','due','mine'].map(key=>`crm-stat-${key}`);
@@ -55,7 +56,7 @@ export function createCRM({db,doc,t,isStaff,canAssign=isStaff,canTrash=isStaff,g
   tableHeading.hidden=!s.rows.length;
   $('#customers-list').replaceChildren(...(s.rows.length?s.rows.map(c=>{
    const row=button('',()=>openContact(c.id),'crm-contact-row'),due=c.stage!=='archived'&&c.follow_up_at&&new Date(c.follow_up_at)<=new Date();
-   row.append(el('span',{class:'crm-row-person'},[el('strong',{},c.full_name),el('small',{},c.email||c.phone||c.company||t(`source_${c.source}`)),el('small',{},relationship(c))]),
+   row.append(el('span',{class:'crm-row-person'},[el('strong',{},visitorName(c.full_name,t)),el('small',{},c.email||c.phone||c.company||t(`source_${c.source}`)),el('small',{},relationship(c))]),
     badge(c.display_stage),el('span',{class:'crm-row-owner'},[el('small',{},t('contactOwner')),el('span',{},c.assigned_staff_id?staffName(c.assigned_staff_id):t('unassigned'))]),
     el('span',{class:`crm-row-followup${due?' due':''}`},[el('small',{},due?t('overdue'):t('followUp')),el('span',{},c.follow_up_at?date(c.follow_up_at):t('none'))]),el('span',{class:'crm-row-open','aria-hidden':'true'},'→'));
    return row;
@@ -73,7 +74,7 @@ export function createCRM({db,doc,t,isStaff,canAssign=isStaff,canTrash=isStaff,g
    db.from('gary_crm_notes').select('id,author_id,body,created_at').eq('contact_id',id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(s.noteLimit+1),
    db.from('gary_crm_events').select('id,actor_id,kind,changes,created_at').eq('contact_id',id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(s.eventLimit+1),
    contact.profile_id?db.from('gary_applications').select('id,subject,status,created_at').eq('customer_id',contact.profile_id).in('intake_kind',['application','unreviewed']).order('created_at',{ascending:false}).limit(20):Promise.resolve({data:[]}),
-   db.from('gary_chat_conversations').select('id,subject,status,last_message_at').eq('contact_id',id).order('last_message_at',{ascending:false}).limit(20)
+   db.from('gary_chat_conversations').select('id,subject,status,customer_id,last_message_at,last_staff_message_at,last_message_preview').eq('contact_id',id).order('last_message_at',{ascending:false}).limit(20)
   ]);results.forEach(take);
   if(generation!==s.generation||request!==s.detailRequest||!isStaff())return;
   s.contact=contact;s.moreNotes=results[0].data.length>s.noteLimit;s.moreEvents=results[1].data.length>s.eventLimit;
@@ -85,7 +86,7 @@ export function createCRM({db,doc,t,isStaff,canAssign=isStaff,canTrash=isStaff,g
   try{await refreshDetail(id)}catch{notice('#contact-feedback','detailLoadError',true)}
  }
  function renderDetail(){
-  const c=s.contact;if(!c)return;$('#contact-title').textContent=c.full_name;$('#contact-identity').textContent=relationship(c);$('#contact-detail-body').hidden=false;$('#edit-contact').hidden=false;$('#trash-contact').hidden=!canTrash();
+  const c=s.contact;if(!c)return;$('#contact-title').textContent=visitorName(c.full_name,t);$('#contact-identity').textContent=relationship(c);$('#contact-detail-body').hidden=false;$('#edit-contact').hidden=false;$('#trash-contact').hidden=!canTrash();
   const pair=(label,value)=>el('div',{},[el('dt',{},t(label)),el('dd',{},value)]);
   $('#contact-summary').replaceChildren(el('div',{class:'contact-summary-top'},[badge(c.display_stage),...c.tags.map(tag=>el('span',{class:'contact-tag'},tag))]),el('dl',{},[
    pair('email',c.email||t('none')),pair('phone',c.phone||t('none')),pair('company',c.company||t('none')),pair('contactOwner',staffName(c.assigned_staff_id)),pair('followUp',c.follow_up_at?date(c.follow_up_at):t('noFollowUp')),pair('lastContacted',c.last_contacted_at?date(c.last_contacted_at):t('noContactYet')),pair('contactService',c.interested_service?t(`service_${c.interested_service}`):t('noService')),pair('contactSource',t(`source_${c.source}`))
@@ -94,12 +95,16 @@ export function createCRM({db,doc,t,isStaff,canAssign=isStaff,canTrash=isStaff,g
   $('#contact-events').replaceChildren(...(s.events.length?s.events.map(event=>{const change=event.kind==='stage_changed'?` · ${t(`stage_${event.changes.from}`)} → ${t(`stage_${event.changes.to}`)}`:event.kind==='follow_up_changed'?` · ${event.changes.follow_up_at?date(event.changes.follow_up_at):t('noFollowUp')}`:'';return el('li',{},[el('strong',{},t(`record_${event.kind}`)+change),el('small',{},date(event.created_at))])}):[el('li',{},t('noActivity'))]));
   $('#contact-more-notes').hidden=!s.moreNotes;$('#contact-more-events').hidden=!s.moreEvents;
   $('#contact-applications').replaceChildren(...(s.applications.length?s.applications.map(a=>button(`${a.subject} · ${t(`status_${a.status}`)}`,()=>{closeDialog($('#contact-dialog'));openApplication(a.id)},'related-record')):[el('p',{class:'workspace-hint'},t('noRelatedApplications'))]));
-  $('#contact-chats').replaceChildren(...(s.chats.length?s.chats.map(chat=>button(`${t(`chat_${chat.status}`)} · ${date(chat.last_message_at)}`,()=>{closeDialog($('#contact-dialog'));openChat(chat.id)},'related-record')):[el('p',{class:'workspace-hint'},t('noRelatedChats'))]));
+  $('#contact-chats').replaceChildren(...(s.chats.length?s.chats.map(chat=>{
+   const writer=chat.last_staff_message_at===chat.last_message_at?'chatTeam':chat.customer_id?'customer':'chatVisitor',card=button('',()=>{closeDialog($('#contact-dialog'));openChat(chat.id)},'related-record related-chat');
+   card.append(el('small',{},`${t(`chat_${chat.status}`)} · ${date(chat.last_message_at)}`),el('span',{},`${t(writer)}: ${chat.last_message_preview}`),el('strong',{},[t('chatReadReply'),el('span',{'aria-hidden':'true'},' →')]));return card;
+  }):[el('p',{class:'workspace-hint'},t('noRelatedChats'))]));
  }
  async function edit(contact=null){
   if(!isStaff())return;const generation=s.generation,request=++s.editRequest;s.editing=contact?.id||null;const form=$('#contact-form');form.reset();notice('#contact-edit-feedback','');const roster=await getRoster();if(generation!==s.generation||request!==s.editRequest||!isStaff())return;s.roster=roster;
   staffOptions($('#contact-assignee'),s.roster,contact?contact.assigned_staff_id:canAssign()?'':getUser().id);$('#contact-assignee').disabled=!canAssign();
   if(contact)for(const key of ['full_name','email','phone','company','stage','interested_service'])form.elements.namedItem(key).value=contact[key]||'';
+  if(contact)form.elements.full_name.value=visitorName(contact.full_name,t);
   form.elements.internal_test.checked=contact?.internal_test===true;
   if(contact?.follow_up_at){const date=new Date(contact.follow_up_at);form.elements.follow_up_at.value=new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16)}
   form.elements.tags.value=contact?.tags?.join(', ')||'';$('#contact-sync-hint').hidden=!contact?.profile_id;$('#contact-edit-title').textContent=t(contact?'editContact':'newContact');showDialog($('#contact-edit-dialog'));$('#contact-name').focus();
@@ -121,6 +126,7 @@ export function createCRM({db,doc,t,isStaff,canAssign=isStaff,canTrash=isStaff,g
   event.preventDefault();const form=event.currentTarget;if(!isStaff()||!form.reportValidity())return;const generation=s.generation,editing=s.editing;
   const tags=[...new Set(form.elements.tags.value.split(',').map(tag=>tag.trim()).filter(Boolean))];if(tags.length>12||tags.some(tag=>tag.length>30)){notice('#contact-edit-feedback','invalidTags',true);return}
   const values={};for(const key of ['full_name','email','phone','company','stage','interested_service','assigned_staff_id'])values[key]=form.elements.namedItem(key).value.trim();if(values.full_name.length<2){$('#contact-name').focus();return}
+  if(editing&&values.full_name===visitorName(s.contact?.full_name,t))values.full_name=s.contact.full_name;
   for(const key of ['interested_service','assigned_staff_id'])values[key]||=null;
   values.tags=tags;values.internal_test=form.elements.internal_test.checked;values.follow_up_at=form.elements.follow_up_at.value?new Date(form.elements.follow_up_at.value).toISOString():null;notice('#contact-edit-feedback','');
   await run(form,async()=>{let contact;try{contact=take(await(editing?db.from('gary_crm_contacts').update(values).eq('id',editing):db.from('gary_crm_contacts').insert(values)).select().single())}catch(error){if(generation===s.generation)notice('#contact-edit-feedback',error?.message==='CRM_EMAIL_ALREADY_USED'?'crmEmailInUse':'genericError',true);return}

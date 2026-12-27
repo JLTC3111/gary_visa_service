@@ -42,6 +42,13 @@ test('Trash renders safe record names, restores CMS with expected version and tr
  }finally{h.close()}
 });
 
+test('Trash names a visitor who gave no name in the language of the portal',async()=>{
+ const h=await setup({rows:[{...record(1,'contact'),title_en:'Visitor',title_vi:'Visitor'}]});try{
+  const name=()=>h.doc.querySelector('.trash-record h2').textContent;
+  await h.controller.enter();assert.equal(name(),'Visitor');h.doc.documentElement.lang='vi';h.controller.render();assert.equal(name(),'Khách truy cập');
+ }finally{h.close()}
+});
+
 test('Trash filters and pages server results, using null expected version for contact restore',async()=>{
  const h=await setup({rows:Array.from({length:25},(_,i)=>record(i,i<22?'contact':'case'))});try{
   await h.controller.enter();assert.equal(h.doc.querySelectorAll('.trash-record').length,20);

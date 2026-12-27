@@ -1,6 +1,7 @@
 import { HoldToDelete } from './hold-to-confirm.js';
 import { removeCaseFile } from './private-files.js';
 import {workspaceUI} from './workspace-ui.js';
+import {visitorName} from './visitor-name.js';
 import {isConflictResponse} from './conflict-response.js';
 
 const pageSize=20;
@@ -84,7 +85,7 @@ export function createTrash({db,doc,t,isStaff,isOwner=()=>false,kinds=()=>['case
   return el('article',{class:'trash-record'},[
    el('div',{class:'trash-record-identity'},[
     el('span',{class:'relationship-badge'},t(categories[category])),
-    el('h2',{},title||t('unnamedCustomer')),
+    el('h2',{},visitorName(title,t)||t('unnamedCustomer')),
     el('dl',{class:'trash-record-details'},details.map(([key,value])=>el('div',{},[el('dt',{},t(key)),el('dd',{},value)]))),
     hint?el('p',{id:hintId,class:'trash-record-hint'},t(hint)):null
    ]),actions

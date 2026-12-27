@@ -47,11 +47,13 @@ export function createChatWidget({client=db,doc=document,profileFor=ensureProfil
   const left=liveTimeLeft(live.staff_typing_until,live.server_time);$('#chat-typing').hidden=left<=0;$('#chat-typing').textContent=t('staffTyping');
   if(left>0)typingTimer=win.setTimeout(()=>{$('#chat-typing').hidden=true},Math.min(left+50,6500));
  }
+ /** Signed-in customers do not have to type the name and email address their account already has. */
+ function prefill(){if(!s.user)return;$('#chat-name').value||=s.user.user_metadata?.full_name||'';$('#chat-email').value||=s.user.email||''}
  function reset(accountChanged=false){
   s.generation++;initializing=null;room?.close();room=null;s.roomConnected=false;s.record=null;s.conversation=null;s.messages=[];s.more=false;s.pending=null;s.enquiry=null;s.live=null;s.rendered='';s.reading=false;s.readAgain=false;s.sending=false;s.refreshFailed=false;s.restoreFailed=false;s.readDenied=false;
   if(accountChanged){watch?.close();watch=null;s.supportConnected=false;s.owner='guest';s.user=null;s.role=null;s.canInbox=false;s.initialized=false;s.identityError=false;s.setup=false;s.healthAt=0;clearHealth()}
   persist();
-  $('#chat-start-form').reset();$('#chat-reply-form').reset();$('#chat-messages').replaceChildren();$('#chat-typing').hidden=true;$('#chat-unread').hidden=true;win.clearTimeout(typingTimer);
+  $('#chat-start-form').reset();prefill();$('#chat-reply-form').reset();$('#chat-messages').replaceChildren();$('#chat-typing').hidden=true;$('#chat-unread').hidden=true;win.clearTimeout(typingTimer);
   for(const id of ['chat-start','chat-send','chat-reply']){$(`#${id}`).disabled=false;$(`#${id}`).removeAttribute('aria-busy')}notice('');render();
  }
  function renderMessages({scroll=false,prepend=false}={}){
@@ -120,7 +122,7 @@ export function createChatWidget({client=db,doc=document,profileFor=ensureProfil
   try{
    const {user,role,canInbox}=await deadline(identity);if(generation!==s.generation)return;s.user=user;s.owner=user?.id||'guest';s.role=role;s.canInbox=canInbox;
    try{const record=JSON.parse(win.sessionStorage.getItem(storageKey)||'null');if(record&&record.owner===s.owner&&/^[0-9a-f]{64}$/.test(record.token)&&(!record.id||/^[0-9a-f-]{36}$/.test(record.id)))s.record=record;else win.sessionStorage.removeItem(storageKey)}catch{}
-   if(user){$('#chat-name').value||=user.user_metadata?.full_name||'';$('#chat-email').value||=user.email||''}s.initialized=true;s.identityError=false;
+   prefill();s.initialized=true;s.identityError=false;
    if(s.notice?.key==='sessionError')notice('');render();
    if(role==='staff'&&opened()&&$('#chat-start-view').contains(doc.activeElement))$('#chat-staff-link').focus();
    if(role!=='staff'){
@@ -185,8 +187,8 @@ export function createChatWidget({client=db,doc=document,profileFor=ensureProfil
   const generation=s.generation;s.sending=true;renderAvailability();$('#chat-start').setAttribute('aria-busy','true');notice('');
   try{
    await initialize();if(generation!==s.generation||!s.initialized||s.role==='staff'||s.record?.id)return;
-   const name=$('#chat-name').value.trim()||t('visitor');if(name.length<2){notice('detailsError',true);return}
-   const delivered=await start({name,email:$('#chat-email').value.trim(),message,service:$('#chat-service').value});if(delivered===null)return;
+   const name=$('#chat-name').value.trim(),email=$('#chat-email').value.trim();if(name.length<2||!email){notice('detailsError',true);return}
+   const delivered=await start({name,email,message,service:$('#chat-service').value});if(delivered===null)return;
    const draft=$('#chat-first-message').value;form.reset();if(!delivered||draft.trim()!==message)$('#chat-reply').value=draft;
    notice(delivered?'messageSent':'previousMessage');render({scroll:true});connectRoom();void read({scroll:true});if(opened())$('#chat-reply').focus();
   }catch(error){if(generation===s.generation){if(isChatSetupError(error)){s.setup=true;notice('setupRequired',true)}else notice(error?.code==='P0001'?'rateLimited':error?.code==='22023'?'detailsError':'startError',true)}}

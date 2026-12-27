@@ -47,29 +47,33 @@ test('Public site filters, translates, explains services and sends enquiries',as
  const $=selector=>doc.querySelector(selector),submit=async()=>{$('#enquiry-form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await flush()};
  doc.querySelector('[data-lang=en]').click();$('#enquiry-name').value='Alex';$('#enquiry-message').value='<img src=x onerror=alert(1)> & a question';
  await submit();assert.equal($('#enquiry-dialog').open??false,false,'nothing is sent without a way to reply');
- // The contact field follows the chosen way to reply, and keeps what was typed for the other one.
- const contact=$('#enquiry-contact'),choose=value=>{$('#enquiry-reply').value=value;$('#enquiry-reply').dispatchEvent(new w.Event('change',{bubbles:true}))};
- for(const [value,valid]of [['alex',false],['alex@example',false],['alex@example.test',true]]){contact.value=value;assert.equal(contact.checkValidity(),valid,value)}
- choose('whatsapp');assert.equal(contact.type,'tel');assert.equal(contact.value,'');assert.equal($('[for=enquiry-contact]').textContent,'Your phone number *');
- for(const [value,valid]of [['12345',false],['call me maybe',false],['+44 (0)20 7946-0958',true],['0356175046',true]]){contact.value=value;assert.equal(contact.checkValidity(),valid,value)}
- doc.querySelector('[data-lang=vi]').click();assert.equal($('[for=enquiry-contact]').textContent,'Số điện thoại của bạn *');doc.querySelector('[data-lang=en]').click();assert.equal(contact.value,'0356175046');
- choose('email');assert.equal(contact.value,'alex@example.test');choose('whatsapp');
+ // Every enquiry leaves an email address. A reply by WhatsApp, Zalo or phone needs a phone number as well.
+ const email=$('#enquiry-contact'),phone=$('#enquiry-phone'),phoneField=$('#enquiry-phone-field'),choose=value=>{$('#enquiry-reply').value=value;$('#enquiry-reply').dispatchEvent(new w.Event('change',{bubbles:true}))};
+ for(const [value,valid]of [['alex',false],['alex@example',false],['alex@example.test',true]]){email.value=value;assert.equal(email.checkValidity(),valid,value)}
+ assert.equal(phoneField.hidden,true);assert.equal($('#enquiry-form').checkValidity(),true,'a reply by email needs no phone number');
+ for(const way of ['phone','zalo','whatsapp']){choose(way);assert.equal(phoneField.hidden,false,way);assert.equal($('#enquiry-form').checkValidity(),false,way)}
+ for(const [value,valid]of [['12345',false],['call me maybe',false],['+44 (0)20 7946-0958',true],['0356175046',true]]){phone.value=value;assert.equal(phone.checkValidity(),valid,value)}
+ doc.querySelector('[data-lang=vi]').click();assert.equal($('[for=enquiry-phone]').textContent,'Số điện thoại của bạn *');assert.match(phone.title,/chữ số/);doc.querySelector('[data-lang=en]').click();assert.equal($('[for=enquiry-phone]').textContent,'Your phone number *');
+ email.value='';await submit();assert.equal($('#enquiry-dialog').open??false,false,'a phone number alone is not enough');email.value='alex@example.test';
  // Without the chat, the visitor is told that nothing was sent and can still copy the message.
  await submit();assert.ok($('#enquiry-dialog').open);assert.match($('#enquiry-dialog-title').textContent,/hasn’t gone through/);assert.equal($('#enquiry-sent').hidden,true);
- assert.match($('#enquiry-preview').textContent,/My name is Alex\.\nPlease reply by WhatsApp: 0356175046/);assert.equal($('#enquiry-preview img'),null,'enquiry content never becomes HTML');
+ assert.match($('#enquiry-preview').textContent,/My name is Alex\.\nPlease reply by WhatsApp: 0356175046\nEmail: alex@example\.test\n/);assert.equal($('#enquiry-preview img'),null,'enquiry content never becomes HTML');
  // WhatsApp opens with the message filled in, at the number shown on the page.
  const whatsapp=new URL($('#enquiry-whatsapp').href),row=$('.contact-copy a[href^="https://wa.me/"]');
  assert.equal(whatsapp.origin+whatsapp.pathname,'https://wa.me/84363327342');assert.equal(whatsapp.searchParams.get('text'),$('#enquiry-preview').textContent);
  assert.equal(row.href,'https://wa.me/84363327342');assert.equal(row.querySelector('strong').textContent.replace(/\D/g,''),'84363327342');assert.ok($(row.querySelector('.contact-icon use').getAttribute('href')),'the WhatsApp icon exists');
  let copied='';Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text=>{copied=text}}});$('#copy-enquiry').click();await flush();assert.match(copied,/Work permits/);assert.match($('#copy-status').textContent,/copied/);
  doc.querySelector('.edit-enquiry').click();assert.equal(doc.body.classList.contains('dialog-open'),false);assert.equal($('#enquiry-name').value,'Alex','the form keeps what was typed');
+ // A number typed before choosing a reply by email is not sent, but it is still there after changing back.
+ choose('email');assert.equal(phoneField.hidden,true);await submit();assert.match($('#enquiry-preview').textContent,/Please reply by Email: alex@example\.test\n(?!Email)/);assert.doesNotMatch($('#enquiry-preview').textContent,/0356175046/);
+ doc.querySelector('.edit-enquiry').click();choose('whatsapp');assert.deepEqual([email.value,phone.value],['alex@example.test','0356175046']);
  // With it, the message goes out once and the form starts again.
  const sent=[];let answer=Promise.resolve('limited');doc.addEventListener('gary:enquiry',event=>{sent.push(event.detail);event.detail.answer=answer});
  await submit();assert.match($('#enquiry-dialog-intro').textContent,/a lot of messages in the past hour/);assert.equal($('#enquiry-name').value,'Alex');doc.querySelector('.edit-enquiry').click();
  let finish;answer=new Promise(resolve=>{finish=resolve});const button=$('#enquiry-form [type=submit]');await submit();assert.equal(button.disabled,true);assert.equal(button.textContent.trim(),'Sending…');await submit();assert.equal(sent.length,2,'a second press does not send twice');
  finish('sent');await flush();assert.equal(button.disabled,false);assert.equal(button.textContent.trim(),'Send my enquiry');
- assert.deepEqual([sent[1].name,sent[1].email,sent[1].service],['Alex','','work']);assert.match(sent[1].message,/WhatsApp: 0356175046[\s\S]*a question/);
- assert.match($('#enquiry-dialog-title').textContent,/We have your message/);assert.equal($('#enquiry-unsent').hidden,true);assert.equal($('#enquiry-name').value,'');assert.equal(contact.type,'email');
+ assert.deepEqual([sent[1].name,sent[1].email,sent[1].service],['Alex','alex@example.test','work']);assert.match(sent[1].message,/WhatsApp: 0356175046[\s\S]*a question/);
+ assert.match($('#enquiry-dialog-title').textContent,/We have your message/);assert.equal($('#enquiry-unsent').hidden,true);assert.deepEqual([$('#enquiry-name').value,email.value,phone.value,phoneField.hidden],['','','',true]);
  $('#enquiry-sent [data-close-dialog]').click();assert.equal($('#enquiry-dialog').open,false);
  doc.querySelector('#menu-toggle').click();assert.equal(doc.querySelector('#menu-toggle').getAttribute('aria-expanded'),'true');doc.querySelector('#mobile-nav a').click();assert.equal(doc.querySelector('#menu-toggle').getAttribute('aria-expanded'),'false');
  dom.window.close();
